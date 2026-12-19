@@ -1,0 +1,30 @@
+[Unit]
+Description=DSM verified OneDrive backup (%i)
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/dsm-backup/rclone.conf
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /opt/dsm-backup/dsm_backup.py %i
+ExecStopPost=/usr/bin/python3 -I /opt/dsm-backup/dsm_backup.py restart-if-needed --category %i
+RuntimeDirectory=dsm-backup
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=yes
+CacheDirectory=dsm-backup
+CacheDirectoryMode=0700
+UMask=0077
+Nice=15
+IOSchedulingClass=idle
+CPUWeight=20
+IOWeight=20
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=-/run/credentials -/etc/openai-tunnel -/etc/default/noip-duc
+ReadWritePaths=/etc/dsm-backup /run/debian-server-manager /var/lib/debian-server-manager
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+TimeoutStartSec=2h
+TimeoutStopSec=90s

@@ -1,0 +1,18 @@
+[project]
+name = "debian-server-manager"
+version = "0.12.1"
+description = "Debian observability and scoped administration over MCP"
+requires-python = ">=3.13,<3.14"
+readme = "README.md"
+license = "MIT"
+dependencies = [
+  "mcp==2.3.0", "pydantic", "PyJWT[crypto]", "httpx2",
+  "uvicorn", "websockets", "typing_extensions",
+]
+
+[tool.setuptools.packages.find]
+include = ["debian_manager*"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 110

@@ -1,0 +1,38 @@
+[Unit]
+Description=Debian Server Manager narrow administration executor
+Requires=dsm-admin-broker.socket
+After=dsm-admin-broker.socket
+
+[Service]
+Type=simple
+User=root
+Group=root
+SupplementaryGroups=dsm-mcp
+WorkingDirectory=/opt/debian-server-manager/current
+ExecStart=/opt/debian-server-manager/current/venv/bin/python -s -m debian_manager.admin.broker
+Environment=PATH=/usr/sbin:/usr/bin
+UnsetEnvironment=OPENAI_API_KEY CONTROL_PLANE_API_KEY CREDENTIALS_DIRECTORY PYTHONPATH PYTHONHOME
+StateDirectory=dsm-admin
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_CHOWN CAP_NET_ADMIN
+AmbientCapabilities=
+ProtectSystem=strict
+ReadWritePaths=/run/debian-server-manager /var/lib/debian-server-manager/backups @MINECRAFT_PATHS@
+ProtectHome=yes
+InaccessiblePaths=-/etc/openai-tunnel -/run/credentials/openai-tunnel.service -/etc/default/noip-duc
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+Restart=on-failure
+RestartSec=3s

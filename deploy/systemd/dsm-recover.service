@@ -1,0 +1,13 @@
+[Unit]
+Description=Recover an interrupted DSM activation before starting DSM
+After=local-fs.target
+Before=debian-mcp.service dsm-admin-broker.service dsm-codex.service
+ConditionPathExists=/var/lib/debian-server-manager/installation/pending.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dsm recover --boot
+TimeoutStartSec=120
+
+[Install]
+WantedBy=multi-user.target

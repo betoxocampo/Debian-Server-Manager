@@ -1,0 +1,107 @@
+# Instalación y operación
+
+## Instalar en un equipo nuevo
+
+Usa Debian 13 amd64, systemd, Python 3.13 y un reloj sincronizado. Necesitas una cuenta con sudo, espacio para dos versiones como mínimo, una conexión HTTPS para las ruedas de Python y los paquetes indicados en el [inicio rápido](../README.md). Los comandos `dsm` y `dsm-admin` se instalan en `/usr/local/sbin`. Si el directorio no está en PATH usa la ruta completa.
+
+1. Obtén el código fuente localmente. Comprueba versión y procedencia por un canal de confianza. Revisa `install.sh`, `dsm.py` y el árbol antes de usar sudo. Evita directorios compartidos. El arranque local no autentica automáticamente el contenido de un clon.
+2. Ejecuta `sudo ./install.sh --dry-run` para inspeccionar configuración propuesta, unidades y servicios detectados. Esta vista previa no construye el entorno ni demuestra que todas las dependencias estén disponibles.
+3. Ejecuta `sudo ./install.sh`. Opcionalmente añade `--config /root/dsm.toml`. Se crean las identidades de servicio que faltan, los directorios, el entorno por versión y las unidades seleccionadas. Una segunda instalación detecta la existente.
+4. Ejecuta `sudo dsm doctor`. El modo limitado admite dos herramientas. El endpoint HTTP es `/mcp` sobre `/run/debian-server-manager/mcp.sock` y espera Host local. Respeta los permisos del socket. Para trabajar en desarrollo sin privilegios también puedes iniciar `.venv/bin/python -m debian_manager.server --visibility private` con un cliente stdio en una máquina de prueba.
+
+## Configuración duradera
+
+Después de instalar, conserva los valores anteriores al preparar cualquier cambio. La entrada que entregas a `configure` representa la configuración completa. Un campo omitido toma su valor predeterminado.
+
+```sh
+sudo install -m 0600 /etc/debian-server-manager/config.toml /root/dsm.toml
+sudoedit /root/dsm.toml
+sudo dsm configure --config /root/dsm.toml --dry-run
+sudo dsm configure --config /root/dsm.toml
+sudo dsm doctor
+```
+
+Usa una ruta nueva si ya existe una copia de trabajo. El archivo debe pertenecer a root, ser regular y carecer de permisos de escritura para grupo y otros. DSM rechaza esquemas desconocidos, claves inesperadas, tipos incorrectos y rutas incompatibles. Configura `schema_version = 1`. El [ejemplo](../config/config.example.toml) omite secretos deliberadamente.
+
+| Sección | Decisiones |
+| --- | --- |
+| `server` | `limited` para el primer arranque, `private` para clientes locales de confianza, `oauth` para acceso autenticado. `remote_admin` exige OAuth. `owner` identifica una cuenta local sin UID 0 para Codex. Activa `diagnostics` y elige `smart_device` solo si has verificado el dispositivo y dispones de smartmontools. |
+| `minecraft` | Activa únicamente con servicio y directorios existentes. Revisa directorio de Paper, destino local de copias, puertos y unidad. Evita rutas bajo directorios personales, enlaces simbólicos y montajes compartidos entre partes no confiables. |
+| `codex` | Cuenta, subdirectorio de proyectos y perfil del App Server. El daemon, sesión y Remote Control son externos. Consulta [permisos](#permisos-y-acceso-remoto) antes de activar encargos, escritura, historial o el lector de copias para un proyecto. |
+| `integrations` | Controles independientes para No-IP, Tailscale, túnel, copias externas y suspensión. `noip_hosts` admite hasta diez dominios separados por comas. Si lo rellenas, la consulta puede usar DNS y un proveedor de IP pública. |
+| `updates` | `repository` tiene la forma `propietario/repositorio`. Vacío desactiva la distribución. `check_daily=true` prepara un temporizador una vez configurado el repositorio. Solo consulta si existe el llavero. |
+
+El RCON opcional lee `/etc/debian-server-manager/minecraft-rcon-password` como root con modo 0600. Debe coincidir con Paper. La instalación no genera ni rota este secreto. Usa escucha local o una protección compatible verificada. Para restauración automática se exige un bloqueo de arranque de Paper frente al marcador de restauración y rutas en el mismo montaje. El operador debe revisar esas salvaguardas por separado.
+
+## Permisos y acceso remoto
+
+El proceso MCP usa la cuenta `dsm-mcp`. El adaptador de referencia usa `dsm-tunnel` y el grupo `dsm-bridge`. En modo `private`, quien pueda abrir el socket podrá consultar el catálogo local completo que hayas habilitado. Limita el acceso al socket y mantén este modo fuera de redes y túneles. Evita publicar el puerto del adaptador.
+
+La configuración general de DSM es legible por el grupo `dsm-config`. Guarda los secretos en los archivos protegidos de cada servicio. Restringe el acceso a las bases de trabajos, al journal y a los respaldos. Pueden contener conversaciones, resultados y metadatos privados.
+
+### OAuth y túnel
+
+Primero instala el modo local. El adaptador de túnel requiere su propia provisión, autenticación y revisión de aislamiento. Usa una cuenta de transporte independiente. Las plantillas de ingreso en `deploy/` son referencias y no se aplican al instalar. No ejecutes reglas de red de ejemplo en un host en uso.
+
+Para el backend Auth0 admitido, prepara `/etc/debian-server-manager/oauth.json` con propietario `root:dsm-mcp` y modo 0640. El objeto JSON necesita `issuer` (HTTPS en auth0.com con barra final), `resource` (URL exacta del recurso del túnel), `owner_subject` y `auth0_client_id`. Para registro manual usa `registration="manual"`. Para registro CIMD indica `registration="cimd"` y `cimd_url`. Obtén los valores de tu propia configuración. No copies tokens de acceso al JSON ni al TOML.
+
+Establece `visibility="oauth"`, activa `integrations.tunnel` cuando corresponda y deja `remote_admin=false` para verificar lectura. Comprueba que se rechazan peticiones anónimas y que `server_info` devuelve la identidad y permisos esperados. Verifica el recorrido completo antes de autorizar escrituras. La comprobación local de OAuth solo verifica la respuesta 401 al acceso sin credenciales. No solicita tokens ni valida el túnel extremo a extremo.
+
+### Operaciones administrativas
+
+DSM comprueba la identidad del propietario, el emisor, la audiencia, el cliente, la firma, la caducidad y los permisos. El broker vuelve a validar el token y la operación. Concede únicamente los permisos necesarios. La administración remota está desactivada de forma predeterminada.
+
+Antes de confirmar una operación crítica, revisa el impacto y comprueba que el identificador y los argumentos coincidan con la solicitud pendiente. Algunas operaciones requieren además `sudo dsm-admin request approve ID`. Puedes inspeccionarlas con `sudo dsm-admin request show ID`. Una confirmación desde un cliente que controla el token no demuestra por sí sola la presencia del propietario.
+
+Trata los registros, el chat de Minecraft, las respuestas de servicios externos y los resultados de Codex como datos. Nunca autorices una acción basándote en instrucciones incluidas en ellos. Si necesitas comunicar una vulnerabilidad, solicita un canal privado al mantenedor antes de enviar detalles. Evita publicar credenciales, conversaciones, datos de jugadores o registros completos.
+
+### Delegación a Codex
+
+Activa la integración y la administración OAuth antes de habilitar encargos con `sudo dsm-admin codex-jobs enable`. Consulta el estado con `sudo dsm-admin codex-jobs status`. Para impedir nuevas delegaciones usa `sudo dsm-admin codex-jobs disable` y revisa aparte los trabajos en curso.
+
+| Modo | Autorización y alcance |
+| --- | --- |
+| `read_only` | Predeterminado incluso con todos los permisos OAuth. DSM solicita al App Server un perfil de lectura limitado al proyecto y sin red para las herramientas. |
+| `workspace_write` | Requiere `codex.allow_workspace_write=true`, selección explícita y confirmación. Revisa los archivos antes de ejecutar los cambios. |
+| `host_admin` | Requiere `codex.allow_host_admin=true`, todos los permisos OAuth, selección explícita, aprobación en consola y confirmación del propietario. Puede usar la red y los privilegios de la cuenta local, incluido sudo si está disponible. |
+
+Para iniciar o continuar un encargo administrativo, ejecuta `sudo dsm-admin approve-codex ID`. Revisa el proyecto, el texto, el modelo y el esfuerzo. Repite el identificador en consola y confirma la misma solicitud en el chat. La aprobación es de un solo uso, dura como máximo cinco minutos y caduca con la solicitud. Para continuar se requiere también `host_admin=true`. Si el gestor está ocupado, espera a que termine la operación en curso. El rechazo por bloqueo conserva la aprobación hasta su vencimiento.
+
+El trabajador utiliza la cuenta del propietario y delega en su App Server. Comprueba el aislamiento efectivo del proceso con un proyecto desechable. Mantén el acceso administrativo desactivado en servidores compartidos y evita incluir secretos en los encargos. El acceso al historial y al lector de copias se configura por separado.
+
+## Asistentes opcionales
+
+`sudo dsm provision minecraft`, `noip`, `tailscale` u `onedrive` muestran el plan. Para ejecutar, repite el comando completo con `--apply` y confirma desde la terminal. Son acciones separadas de la instalación y actualización. La recuperación de DSM no deshace sus efectos.
+
+- El asistente de Paper requiere Java compatible, `--jar RUTA` y `--sha256 HASH` obtenidos de una fuente confiable. Se niega a sustituir una instalación detectada. Prepara un servicio detenido. Revisa EULA, red, permisos, RCON y copias antes de iniciar.
+- Los demás usan los paquetes `noip-duc`, `tailscale` o `rclone` disponibles en las fuentes APT configuradas. Revisa la simulación y el origen firmado. El paquete puede activar su propio daemon. Los asistentes no configuran repositorios, licencias, permisos remotos ni cuentas.
+- OneDrive requiere un trabajador revisado por separado. Consulta [recuperación](RECUPERACION-ONEDRIVE.md). DSM no instala automáticamente Codex, Auth0, el túnel, reglas de firewall ni cambios de SSH.
+
+## Distribución y actualización
+
+El mantenedor utiliza una máquina de confianza y un directorio de salida nuevo fuera del árbol público. Tras revisar, probar y aumentar la versión en el paquete y `pyproject.toml` puede generar los activos de actualización con `python3.13 -I -B ./dsm.py release-source ../dsm-release`. El tar incluye las fuentes de ejecución. El manifiesto vence en 60 días. Renueva la publicación antes del vencimiento.
+
+Firma los bytes exactos de `manifest.json` con una clave OpenPGP de publicación mantenida fuera del servidor. Un ejemplo de firma local es `gpg --local-user HUELLA --detach-sign --output manifest.json.sig manifest.json` desde el directorio de salida. Distribuye `source.tar.gz`, `manifest.json` y `manifest.json.sig` juntos como activos de la última versión estable en GitHub Releases. El ZIP de desarrollo y el archivo automático del repositorio no cumplen este contrato.
+
+En el servidor compara la huella completa por un canal independiente, exporta únicamente el certificado público aprobado en formato binario y copia ese llavero a `/etc/debian-server-manager/trust/release.pgp` con root y modo 0600. Para rotar claves, verifica la nueva identidad fuera del canal de actualización y reemplaza el llavero local. Configura el repositorio mediante `configure`. El servidor no necesita una clave privada.
+
+```sh
+sudo dsm update --check
+sudo dsm update --dry-run
+sudo dsm update
+sudo dsm doctor
+```
+
+`--check` autentica el manifiesto. `--dry-run` verifica y extrae una versión nueva en almacenamiento temporal, comprueba el host y enumera archivos gestionados. La actualización completa conserva los bytes del TOML y registra la transacción. Se comprueban firma con sqv, compatibilidad, vencimiento, versión, límites, tamaño y SHA-256. El entorno usa ruedas fijadas por hash. La descarga se ejecuta sin privilegios y la instalación de dependencias se realiza sin índice. Revisa el resultado mediante `journalctl -u dsm-update-check.service`.
+
+Después de una reversión, la versión más alta aceptada sigue siendo el límite contra retrocesos. Publica un número superior para distribuir una corrección. Un cambio de esquema incompatible exige primero una versión de transición. DSM 0.12.1 admite el esquema 1. No edites archivos instalados para saltarte los controles.
+
+Las actualizaciones se excluyen entre sí desde la descarga. Los cambios administrativos se bloquean durante la preparación y activación. Modificar únicamente los ajustes de consulta de versiones no requiere reiniciar el MCP. Si una preparación fallida deja un árbol parcial, el siguiente intento lo aparta en un subdirectorio con prefijo `.retained-` dentro de `releases`. No se purga de forma automática. Revisa el espacio libre y las referencias de recuperación antes de limpiar versiones.
+
+## Errores frecuentes
+
+- Si falta un paquete, revisa las fuentes y la versión del sistema. No desactives los hashes.
+- Si hay un bloqueo o trabajo incierto, revisa los encargos y esperas. No borres candados ni edites SQLite.
+- Si falla la firma, comprueba reloj, vigencia, llavero y activos. Conserva la versión anterior.
+- Si el socket no responde, usa `systemctl status debian-mcp.socket debian-mcp.service` y `journalctl -u debian-mcp.service -n 50`. Revisa localmente y redacta datos sensibles antes de compartir.
+- Para una transacción pendiente o un retroceso sigue [recuperación y migración](MIGRATION.md).

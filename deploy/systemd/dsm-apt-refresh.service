@@ -1,0 +1,11 @@
+[Unit]
+Description=Execute the fixed APT request for Debian Server Manager
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/debian-server-manager/current
+ExecStart=/opt/debian-server-manager/current/venv/bin/python -s -c 'from debian_manager.admin.console import run_apt_worker; run_apt_worker()'
+TimeoutStartSec=16min
+ProtectHome=yes
+PrivateTmp=yes

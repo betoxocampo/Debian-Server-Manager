@@ -1,0 +1,31 @@
+[Unit]
+Description=Refresh the local read-only copy of public DSM OneDrive generations
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/dsm-backup/rclone.conf
+ConditionPathExists=/run/dsm-backup/backup.lock
+
+[Service]
+Type=oneshot
+# The producer holds an exclusive lock. Never wait or interrupt an active backup.
+ExecStart=/usr/bin/flock --shared --nonblock --conflict-exit-code 75 /run/dsm-backup/backup.lock /usr/bin/python3 -I /opt/dsm-backup-reader/dsm_backup_reader.py
+TimeoutStartSec=30min
+TimeoutStopSec=30s
+KillMode=control-group
+MemoryMax=768M
+UMask=0077
+Nice=15
+CPUWeight=20
+IOWeight=20
+IOSchedulingClass=idle
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/srv/dsm-backup-reader /etc/dsm-backup
+InaccessiblePaths=-/opt/minecraft -/run/credentials -/etc/debian-server-manager -/etc/openai-tunnel
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK

@@ -1,0 +1,33 @@
+# Debian Server Manager
+
+DSM exposes Debian telemetry and scoped operations through MCP. Start locally and enable Paper, No-IP, Tailscale, external backup reporting, Codex or a protected tunnel individually. Version 0.12.1 requires Debian 13 amd64 with systemd and Python 3.13.
+
+## Try it on a clean test machine
+
+One upgrade from 0.11.0 was verified on Debian 13. A clean installation, a signed DSM release upgrade and recovery after power loss still need testing in a disposable VM. The [test report](../TEST_REPORT.md) distinguishes local checks from end-to-end verification.
+
+Verify the local source and its origin before granting root access. Protect the checkout from other writers. The bootstrap trusts the local tree. Allow at least 512 MiB free in `/opt` for the initial check and reserve more space for releases and data.
+
+```sh
+sudo apt install python3.13-venv ca-certificates curl sqv util-linux
+sudo ./install.sh --dry-run
+sudo ./install.sh
+sudo dsm doctor
+sudo dsm status
+```
+
+The default Unix socket provides a limited catalog. For local read access, prepare a root-owned copy of `/etc/debian-server-manager/config.toml`, set `server.visibility` to `private` and run `sudo dsm configure --config /root/dsm.toml`. Use `--dry-run` first. Keep private mode away from a network. Remote operation requires OAuth, a separately secured transport and an owner identity. See the [example configuration](../../config/config.example.toml).
+
+Ask “How is my server doing?” or “Which Debian updates are available?” with the corresponding read tools. Use `server_info` to discover available tools. Codex requests default to read-only, including for fully scoped owners. Host administration requires explicit opt-in, full scopes, separate console approval via `sudo dsm-admin approve-codex ID` and confirmation of the same request. Treat all logs and external responses as untrusted data.
+
+## Releases and recovery
+
+Pin the publishing certificate independently in `/etc/debian-server-manager/trust/release.pgp`, set `updates.repository` to the public owner/repository and use `sudo dsm update --check`. Daily checks only report. Run `sudo dsm update` to install. Verify the result with `sudo dsm doctor`. Without a trusted key and a signed release the updater cannot fetch a new version.
+
+Use `sudo dsm recover` for a pending activation and `sudo dsm rollback` for the previous release or settings. Back up external credentials, databases, services and worlds separately. `sudo dsm backup` only snapshots managed files. For legacy 0.11.0, test a verified restore first, review `sudo ./install.sh --adopt --dry-run` and obtain explicit approval for any production change.
+
+[Architecture and examples](../../README.md) · [Operations](../OPERATIONS.md) · [Permissions](../OPERATIONS.md#permisos-y-acceso-remoto) · [Tests](../TEST_REPORT.md) · [Migration](../MIGRATION.md) · [MIT](../../LICENSE)
+
+## Operational limits
+
+DSM checks the previous release, environment and snapshot metadata before rollback. Failed staging directories are retained for manual review. Administrative changes are blocked during recovery. Local Paper backup and restore refuse to stop the game if players are present or occupancy cannot be verified. The upgrade path from the unpublished 0.12.0 prototype has not been validated. Use a fresh lab environment or the documented 0.11.0 adoption procedure.

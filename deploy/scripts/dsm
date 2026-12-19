@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+base=/opt/debian-server-manager
+case "${1-}" in
+    recover) exec /usr/bin/python3 -I -B "$base/rescue/dsm.py" "$@" ;;
+    *) exec /usr/bin/python3 -I -B "$base/current/dsm.py" "$@" ;;
+esac

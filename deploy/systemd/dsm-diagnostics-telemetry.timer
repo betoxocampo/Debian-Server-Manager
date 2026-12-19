@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Debian Server Manager SMART and security snapshots
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=5min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,15 @@
+[Unit]
+Description=Debian Server Manager sanitized host telemetry
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/debian-server-manager/current
+ExecStart=/usr/bin/python3 -s -E -m debian_manager.collectors.telemetry host
+UMask=0077
+ProtectSystem=strict
+ReadWritePaths=/var/lib/debian-server-manager
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+TimeoutStartSec=45s

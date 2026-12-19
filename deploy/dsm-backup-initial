@@ -1,0 +1,77 @@
+#!/usr/bin/python3 -I
+"""Complete the first recovery set using the active seed job or its verified result."""
+
+import json
+import os
+import subprocess
+import time
+from pathlib import Path
+
+STATUS = Path("/var/lib/debian-server-manager/backup-external.json")
+SYSTEMCTL = "/usr/bin/systemctl"
+FORMAT = "dsm-v2"
+
+
+def read_state():
+    if not STATUS.exists():
+        return {}
+    with STATUS.open("rb") as stream:
+        return json.load(stream)
+
+
+def category(name):
+    state = read_state()
+    return state.get("categories", {}).get(name, {}) if state.get("format") == FORMAT else {}
+
+
+def run(*args):
+    subprocess.run(list(args), check=True)
+
+
+def seed_state():
+    cmd = [SYSTEMCTL, "show", "dsm-backup@seed.service", "-p", "ActiveState", "--value"]
+    for attempt in range(5):
+        try:
+            return subprocess.check_output(cmd, text=True, timeout=5).strip()
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            if attempt < 4:
+                time.sleep(2)
+    raise SystemExit("No se pudo consultar el respaldo inicial en systemd")
+
+
+def main():
+    if os.geteuid() != 0:
+        raise SystemExit("root requerido")
+    before = category("minecraft")
+    if before.get("status") != "verified" or before.get("verified_copies", 0) < 2:
+        if seed_state() not in {"active", "activating"}:
+            run(SYSTEMCTL, "start", "dsm-backup@seed.service")
+        else:
+            deadline = time.monotonic() + 7200
+            while seed_state() in {"active", "activating"}:
+                if time.monotonic() >= deadline:
+                    raise SystemExit("Tiempo de espera de la transferencia inicial agotado")
+                time.sleep(15)
+    if category("minecraft").get("status") != "verified" or category("minecraft").get("verified_copies", 0) < 2:
+        raise SystemExit("La transferencia inicial todavía no tiene dos copias verificadas")
+    for name in ("debian", "recovery"):
+        if category(name).get("status") != "verified":
+            run(SYSTEMCTL, "start", f"dsm-backup@{name}.service")
+        if category(name).get("status") != "verified":
+            raise SystemExit("Faltó verificar la categoría " + name)
+    for name in ("minecraft", "debian"):
+        for generation in category(name)["verified_generations"]:
+            check = read_state().get("restoration_evidence", {}).get(name, {}).get(generation, {})
+            if check.get("format") != FORMAT or check.get("status") != "isolated_restore_verified":
+                run("/usr/bin/python3", "-I", "/opt/dsm-backup/dsm_backup.py",
+                    "restore-test", "--category", name, "--generation", generation)
+
+
+if __name__ == "__main__":
+    if Path(__file__).resolve().parent != Path("/opt/dsm-backup"):
+        raise SystemExit("review and install the external worker separately")
+    import sys
+    sys.path.insert(0, "/opt/dsm-backup")
+    import dsm_backup
+    FORMAT = dsm_backup.NAMESPACE
+    main()

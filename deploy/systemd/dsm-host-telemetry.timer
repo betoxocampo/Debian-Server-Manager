@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Debian Server Manager host telemetry
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=90s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

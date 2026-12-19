@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily verified Minecraft world backup with hourly retries
+
+[Timer]
+OnCalendar=*-*-* 04..23:20:00 UTC
+AccuracySec=1s
+Persistent=true
+Unit=dsm-backup@minecraft.service
+
+[Install]
+WantedBy=timers.target

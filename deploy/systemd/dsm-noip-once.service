@@ -1,0 +1,15 @@
+[Unit]
+Description=Request a one-time No-IP DUC update
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/default/noip-duc
+ExecStart=/usr/bin/noip-duc --once
+UMask=0077
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+NoNewPrivileges=yes
+TimeoutStartSec=35s
