@@ -1,0 +1,44 @@
+# Pruebas de Debian Server Manager 0.12.1
+
+| Comprobación | Resultado |
+| --- | --- |
+| Suite de regresión en Debian 13 amd64 | 160 pruebas superadas de instalación simulada, protocolo, permisos, integraciones y material público |
+| Firma OpenPGP con el verificador de DSM y sqv | Aceptó metadatos públicos de Debian 13 y rechazó una copia modificada |
+| Python 3.13 y MCP 2.3.0 en Debian 13 amd64 | Construcción del servidor y pruebas de protocolo satisfactorias |
+| Instalación temporal de las 29 dependencias fijadas por SHA-256 | `pip check` satisfactorio |
+| `systemd-analyze verify` sobre raíz temporal con destinos y ejecutables simulados | 5 unidades básicas y 18 con opciones, salida 0 |
+| Catálogo instalado simulado | Oculta integraciones opcionales. Perfil completo de 55 herramientas |
+| Sonda local de salud | Inicialización MCP contra un proceso de prueba en socket Unix temporal |
+
+Las pruebas se ejecutaron sin privilegios, con restricciones de lectura, escritura y ejecución y con sockets de red externos bloqueados. Se usaron datos sintéticos y sockets Unix. También se revisan los enlaces locales de la documentación y se buscan indicios de credenciales en los archivos públicos. No se usaron mundos reales.
+
+Las pruebas de ciclo de vida usan un árbol de archivos y transacciones reales en un directorio temporal. El host, las cuentas y la activación de servicios se simulan. Comprueban repetición de instalación, preservación de contenido y permisos, adopción, reversión, configuración incompleta, contención, archivos alterados, recuperación de una transacción pendiente, entradas de tar rechazadas, manifiesto y rechazo de firma simulado, selección de integraciones y aprobación local vinculada. La revisión por patrones de material público no garantiza ausencia de cualquier secreto.
+
+## Actualizaciones y recuperación
+
+Se ensayó el recorrido de la interfaz de actualización desde la consulta hasta la reversión, con el host, el transporte y la firma simulados. Se verificaron las unidades generadas desde un archivo temporal de actualización ya extraído. Una prueba independiente utilizó la firma separada de los metadatos públicos Release de Debian trixie y su llavero público. Esta última ejercitó la llamada real a sqv y no constituye una publicación firmada de DSM.
+
+Los casos nuevos cubren daños en el inventario y la versión anterior, un intérprete ausente, un conflicto al recuperar una unidad y una interrupción simulada justo antes de confirmar la transacción. También comprueban la conservación de la autorización de Codex ante contención, el bloqueo de escrituras pendientes, el estado de unidades inactivas y los controles de ocupación de Paper en consola. Las pruebas de fallo de proceso no miden la durabilidad de un sistema de archivos tras una pérdida física de energía.
+
+## Adopción de una instalación existente
+
+En un servidor Debian 13 amd64 se adoptó una instalación 0.11.0 tras verificar respaldos y ensayar la reversión con servicios simulados. Se comprobó que el instalador aplaza la activación cuando la telemetría está ocupada. Se comprobaron las unidades activas, los temporizadores, la renovación de los informes, la integridad de las bases de datos y la conservación de los archivos protegidos. Se verificaron las instantáneas de ambas instalaciones sin revertir el servidor.
+
+El catálogo se verificó localmente con la cuenta de servicio. El número de herramientas varía según la configuración. La sonda local comprobó el rechazo del acceso anónimo bajo OAuth. Queda pendiente la prueba autenticada desde el cliente a través del túnel.
+
+## Repetir en una máquina de laboratorio
+
+Utiliza una instancia aislada sin datos personales, servicios reales ni acceso a la red de producción. Prepara las dependencias y limita después la red y el sistema de archivos para que las sondas de consulta solo vean el laboratorio.
+
+Reserva al menos 3 GiB libres en el sistema de archivos del directorio temporal. Las pruebas de copias de mundos sintéticos conservan un margen de 2 GiB.
+
+```sh
+python3.13 -m venv .venv
+.venv/bin/python -m pip install --only-binary=:all: --no-deps --require-hashes -r requirements.lock
+.venv/bin/python -m pip check
+.venv/bin/python -m unittest discover -s tests -v
+```
+
+## Límites
+
+Faltan una instalación limpia en otra máquina, la retirada de unidades reales y la recuperación tras pérdida de alimentación. No hay una publicación de DSM ni una identidad de firma real validada. No se verificaron los asistentes de APT, la instalación de Paper, las autenticaciones externas ni el acceso administrativo de Codex al host en producción. Los pilotos opcionales de `tests/` no forman parte de la suite. No se ha establecido un mínimo fiable de CPU o memoria. El umbral inicial de 512 MiB libres en `/opt` es una comprobación preventiva. Las generaciones y los datos de servicios requieren espacio adicional.

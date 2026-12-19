@@ -1,0 +1,12 @@
+[Unit]
+Description=Loopback-only OpenAI tunnel relay for MCP
+# The guard runs after basic.target, which itself follows sockets.target.
+DefaultDependencies=no
+Requires=sysinit.target dsm-mcp-ingress-guard.service
+After=sysinit.target basic.target dsm-mcp-ingress-guard.service
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Socket]
+ListenStream=127.0.0.1:18766
+NoDelay=yes

@@ -1,0 +1,7 @@
+destroy table inet dsm_mcp_ingress
+table inet dsm_mcp_ingress {
+    chain local_output {
+        type filter hook output priority -10; policy accept;
+        oifname "lo" ip daddr 127.0.0.1 tcp dport 18766 meta skuid != "dsm-tunnel" reject with tcp reset
+    }
+}

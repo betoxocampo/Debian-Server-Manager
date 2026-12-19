@@ -1,0 +1,36 @@
+[Unit]
+Description=Debian Server Manager owner Codex collector
+Requires=dsm-codex.socket
+After=dsm-codex.socket
+
+[Service]
+SupplementaryGroups=dsm-config
+Type=simple
+User=@OWNER@
+WorkingDirectory=/opt/debian-server-manager/current
+ExecStart=/opt/debian-server-manager/current/venv/bin/python -s -E -m debian_manager.integrations.codex.worker
+Environment=PATH=/usr/bin:/bin
+UnsetEnvironment=OPENAI_API_KEY CONTROL_PLANE_API_KEY CREDENTIALS_DIRECTORY PYTHONPATH PYTHONHOME SSH_AUTH_SOCK
+StateDirectory=dsm-codex
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectHome=read-only
+ProtectSystem=strict
+ReadWritePaths=-@PROJECTS@
+InaccessiblePaths=-@HOME@/.ssh -/etc/openai-tunnel -/etc/default/noip-duc -@GAME_ROOT@
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryMax=256M
+TasksMax=16
+Restart=on-failure
+RestartSec=3s

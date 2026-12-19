@@ -1,0 +1,8 @@
+# Solo para los trabajadores externos. Copiar tras revisar destinos y formato.
+namespace = "dsm-v2"
+legacy_namespace = "dsm-v1"
+timezone = "UTC"
+remote = "onedrive"
+rclone = "/usr/bin/rclone"
+minecraft = "/opt/minecraft/server"
+backups = "/var/backups/minecraft"

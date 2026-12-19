@@ -1,0 +1,12 @@
+[Unit]
+Description=Start the existing Codex Remote Control user service
+Requires=user@@UID@.service
+After=user@@UID@.service
+
+[Service]
+Type=oneshot
+User=@OWNER@
+Environment=XDG_RUNTIME_DIR=/run/user/@UID@ DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/@UID@/bus
+ExecStart=/usr/bin/systemctl --user --no-ask-password start -- codex-remote-control.service
+NoNewPrivileges=yes
+TimeoutStartSec=90s

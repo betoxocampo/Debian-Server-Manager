@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd /opt/debian-server-manager/current
+exec ./venv/bin/python -s -E -m debian_manager.admin.console "$@"

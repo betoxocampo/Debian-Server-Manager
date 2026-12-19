@@ -1,0 +1,31 @@
+[Unit]
+Description=Debian Server Manager MCP
+
+[Service]
+SupplementaryGroups=dsm-config
+Type=simple
+User=dsm-mcp
+Group=dsm-mcp
+WorkingDirectory=/opt/debian-server-manager/current
+ExecStart=/opt/debian-server-manager/current/venv/bin/python -s -m debian_manager.server --fd 3
+Environment=PATH=/usr/sbin:/usr/bin
+UnsetEnvironment=OPENAI_API_KEY CONTROL_PLANE_API_KEY CREDENTIALS_DIRECTORY PYTHONPATH PYTHONHOME
+UMask=0077
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+Restart=on-failure
+RestartSec=5s

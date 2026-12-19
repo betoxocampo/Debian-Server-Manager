@@ -1,0 +1,14 @@
+[Unit]
+Description=Verify Debian Server Manager release metadata
+After=network-online.target
+ConditionPathExists=/etc/debian-server-manager/trust/release.pgp
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/dsm update --check
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+TimeoutStartSec=150

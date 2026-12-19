@@ -1,0 +1,16 @@
+[Unit]
+Description=Debian Server Manager sanitized Codex telemetry
+
+[Service]
+SupplementaryGroups=dsm-config
+Type=oneshot
+User=@OWNER@
+WorkingDirectory=/opt/debian-server-manager/current
+ExecStart=/usr/bin/python3 -s -E -m debian_manager.collectors.telemetry owner
+Environment=XDG_RUNTIME_DIR=/run/user/@UID@ DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/@UID@/bus
+UMask=0027
+ProtectSystem=strict
+ReadWritePaths=/var/lib/debian-server-manager/owner
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+TimeoutStartSec=45s

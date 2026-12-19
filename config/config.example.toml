@@ -1,0 +1,39 @@
+schema_version = 1
+
+[server]
+visibility = "limited"
+remote_admin = false
+owner = ""
+smart_device = ""
+telemetry = true
+diagnostics = false
+
+[minecraft]
+enabled = false
+directory = "/opt/minecraft/server"
+backups = "/var/backups/minecraft"
+java_port = 25565
+bedrock_port = 19132
+rcon_port = 25575
+service = "minecraft.service"
+
+[codex]
+enabled = false
+allow_workspace_write = false
+allow_host_admin = false
+allow_chat_history = false
+backup_reader_project = ""
+projects = "projects"
+profile = "dsm_local"
+
+[integrations]
+noip = false
+tailscale = false
+tunnel = false
+backups = false
+suspend = false
+noip_hosts = ""
+
+[updates]
+repository = ""
+check_daily = true

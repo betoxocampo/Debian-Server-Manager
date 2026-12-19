@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Debian Server Manager Codex telemetry
+
+[Timer]
+OnBootSec=15s
+OnUnitActiveSec=120s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

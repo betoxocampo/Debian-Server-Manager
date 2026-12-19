@@ -1,0 +1,97 @@
+#!/usr/bin/python3 -I
+"""Initialize the private rclone configuration from the owner's terminal."""
+
+import configparser
+import json
+import os
+import secrets
+import subprocess
+import sys
+import tempfile
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+CONFIG = Path("/etc/dsm-backup/rclone.conf")
+RCLONE = "/usr/local/bin/rclone"
+BASE = "onedrive"
+PASSFILE = CONFIG.with_name("rclone.pass")
+
+
+def select_personal_drive(config: configparser.ConfigParser) -> None:
+    access = json.loads(config.get(BASE, "token", fallback="{}")).get("access_token")
+    if not access:
+        raise SystemExit("La autorización de Microsoft sigue pendiente.")
+    request = urllib.request.Request("https://graph.microsoft.com/v1.0/me/drive?$select=id,driveType",
+                                     headers={"Authorization": "Bearer " + access, "Accept": "application/json"})
+    try:
+        # The access token is for Microsoft Graph only.
+        with urllib.request.urlopen(request, timeout=15) as response:
+            drive = json.load(response)
+    except (OSError, ValueError):
+        raise SystemExit("Microsoft Graph no confirmó la unidad personal.") from None
+    if drive.get("driveType") != "personal" or not isinstance(drive.get("id"), str):
+        raise SystemExit("La unidad autorizada debe ser OneDrive Personal.")
+    config[BASE]["drive_type"] = "personal"
+    config[BASE]["drive_id"] = drive["id"]
+
+
+def save(config: configparser.ConfigParser) -> None:
+    with tempfile.NamedTemporaryFile(dir=CONFIG.parent, mode="w", encoding="utf-8", delete=False) as out:
+        config.write(out)
+        out.flush()
+        os.fsync(out.fileno())
+    os.replace(out.name, CONFIG)
+
+
+def protect_config() -> None:
+    if not PASSFILE.exists():
+        fd = os.open(PASSFILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o400)
+        with os.fdopen(fd, "w", encoding="ascii") as key:
+            key.write(secrets.token_hex(48) + "\n")
+            key.flush()
+            os.fsync(key.fileno())
+    subprocess.run([RCLONE, "--config", str(CONFIG), "--ask-password=false",
+                    "--password-command", "/usr/bin/cat " + str(PASSFILE), "config", "encryption", "set"],
+                   stdout=subprocess.DEVNULL, check=True)
+
+
+def main() -> None:
+    if os.geteuid() != 0 or not sys.stdin.isatty() or not sys.stderr.isatty():
+        raise SystemExit("Usa sudo desde una terminal privada con TTY.")
+    os.umask(0o077)
+    if any(os.environ.get(key) for key in ("RCLONE_CONFIG_PASS", "RCLONE_PASSWORD_COMMAND")):
+        raise SystemExit("Usa una sesión sin variables de configuración de otras cuentas.")
+    CONFIG.touch(mode=0o600, exist_ok=True)
+    CONFIG.chmod(0o600)
+    if b"RCLONE_ENCRYPT_V0" in CONFIG.read_bytes()[:256]:
+        subprocess.run([RCLONE, "--config", str(CONFIG), "--ask-password=false",
+                        "--password-command", "/usr/bin/cat " + str(PASSFILE), "config", "encryption", "check"],
+                       stdout=subprocess.DEVNULL, check=True)
+        print("La configuración de rclone ya está cifrada.")
+        return
+    config = configparser.ConfigParser(interpolation=None)
+    config.read(CONFIG, encoding="utf-8")
+    if not config.has_section(BASE):
+        print("Abre en el navegador el enlace local que indique rclone e inicia sesión en tu OneDrive personal.", flush=True)
+        subprocess.run([
+            RCLONE, "--config", str(CONFIG), "config", "create", BASE, "onedrive",
+            "config_is_local=true", "config_auth_no_browser=true", "config_type=onedrive", "--no-output",
+        ], stdout=subprocess.DEVNULL, check=False)
+        config.read(CONFIG, encoding="utf-8")
+    if config.get(BASE, "drive_type", fallback="") != "personal":
+        select_personal_drive(config)
+        save(config)
+    save(config)
+    protect_config()
+    print("OneDrive Personal configurado. La configuración local de rclone está cifrada.")
+
+
+if __name__ == "__main__":
+    if Path(__file__).resolve().parent != Path("/opt/dsm-backup"):
+        raise SystemExit("review and install the external worker separately")
+    import sys
+    sys.path.insert(0, "/opt/dsm-backup")
+    import dsm_backup
+    RCLONE, BASE = dsm_backup.RCLONE, dsm_backup.REMOTE
+    main()

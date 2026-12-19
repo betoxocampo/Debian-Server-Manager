@@ -1,0 +1,15 @@
+[Unit]
+Description=Relay loopback MCP traffic to the isolated Unix socket
+Requires=debian-mcp.socket
+After=debian-mcp.socket
+
+[Service]
+User=dsm-tunnel
+Group=dsm-bridge
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd --connections-max=32 --exit-idle-time=60s /run/debian-server-manager/mcp.sock
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_INET

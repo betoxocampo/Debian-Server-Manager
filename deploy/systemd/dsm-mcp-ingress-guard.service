@@ -1,0 +1,9 @@
+[Unit]
+Description=Restrict local MCP relay to the OpenAI tunnel identity
+After=nftables.service
+Before=dsm-mcp-ingress.socket
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/nft -f /etc/debian-server-manager/mcp-ingress.nft
+RemainAfterExit=yes

@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly verified Debian recovery inventory
+
+[Timer]
+OnCalendar=Sun *-*-* 06:45:00 UTC
+Persistent=true
+Unit=dsm-backup@debian.service
+
+[Install]
+WantedBy=timers.target

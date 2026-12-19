@@ -1,0 +1,23 @@
+[Unit]
+Description=Debian Server Manager restricted SMART and security diagnostics
+
+[Service]
+Type=oneshot
+Group=dsm-mcp
+WorkingDirectory=/opt/debian-server-manager/current
+ExecStart=/usr/bin/python3 -s -E -m debian_manager.collectors.telemetry diagnostics
+UMask=0077
+ProtectSystem=strict
+ReadWritePaths=/var/lib/debian-server-manager
+ProtectHome=yes
+InaccessiblePaths=-/run/credentials -/etc/openai-tunnel -/etc/default/noip-duc
+PrivateTmp=yes
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+IPAddressDeny=any
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_NET_ADMIN CAP_SYS_RAWIO
+TimeoutStartSec=55s

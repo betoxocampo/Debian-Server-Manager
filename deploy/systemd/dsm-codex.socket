@@ -1,0 +1,13 @@
+[Unit]
+Description=Private DSM Codex job channel
+
+[Socket]
+ListenStream=/run/debian-server-manager/codex.sock
+SocketUser=root
+SocketGroup=root
+SocketMode=0600
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

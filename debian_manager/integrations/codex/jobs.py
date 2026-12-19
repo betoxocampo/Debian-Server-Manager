@@ -1,0 +1,433 @@
+"""Single-writer durable Codex jobs, separate from the host administration lock."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import logging
+import re
+import secrets
+import sqlite3
+import time
+from pathlib import Path
+
+from debian_manager.integrations.codex import client as codex
+from debian_manager.integrations.codex.client import Refused, clean
+from debian_manager.mcp.codex import enabled
+from debian_manager.config.runtime import SETTINGS
+
+DB = Path("/var/lib/dsm-codex/jobs.db")
+ACTIVE = {"running", "cancelling", "outcome_unknown"}
+END = {"completed": "completed", "interrupted": "cancelled", "failed": "failed"}
+LIFETIME = 3600
+LOGGER = logging.getLogger("dsm-codex")
+
+
+def default_model(models):
+    choices = [m for m in models if re.fullmatch(r"gpt-\d+(?:\.\d+)*-sol", m) and "high" in models[m]]
+    return max(choices, key=lambda m: tuple(map(int, m.split("-")[1].split("."))), default=None)
+
+
+def needs_override(model, effort):
+    return "astra" in model.lower() and effort not in {"none", "minimal", "low", "medium", "high"}
+
+
+def choose(models, args):
+    model = args["model"] or default_model(models)
+    effort = args["effort"]
+    if not model or effort not in models.get(model, []):
+        raise Refused("invalid_model_or_effort")
+    if needs_override(model, effort) and not args["explicit_astra_override"]:
+        raise Refused("astra_requires_explicit_request")
+    return model, effort
+
+
+def digest(action, args):
+    data = {k: v for k, v in args.items() if k != "confirmation_id"}
+    return hashlib.sha256(json.dumps([action, data], sort_keys=True).encode()).hexdigest()
+
+
+def view(job, brief=False):
+    keys = ["task_id", "status", "project", "chat_id", "mode", "kind", "model", "effort", "created", "updated",
+            "effective_model", "parent", "phase"]
+    if not brief:
+        keys.extend(["source", "create_project", "expires", "reason", "answer", "thread_tokens",
+                     "answer_truncated", "explicit_astra_override", "deadline"])
+    result = {k: job[k] for k in keys if k in job}
+    if not brief:
+        result["project_path"] = str(codex.PROJECTS / job["project"])
+    if job.get("started"):
+        result["elapsed_seconds"] = max(0, job.get("finished", int(time.time())) - job["started"])
+    if job["status"] == "awaiting_confirmation":
+        if job["mode"] == "host_admin":
+            result["warning"] = "Acceso total con sudo y red. Confirma el alcance, modelo y esfuerzo."
+        result.update(confirmation_id=job["task_id"], next_step="ask_owner_model_effort_and_target")
+    if job.get("kind") == "steer":
+        result["follow_task_id"] = job["parent"]
+    return result
+
+
+class Jobs:
+    def __init__(self, path=DB):
+        self.db = sqlite3.connect(path, timeout=2)
+        self.db.execute("""CREATE TABLE IF NOT EXISTS jobs(
+            id TEXT PRIMARY KEY, owner TEXT, state TEXT, updated INTEGER, data TEXT)""")
+        self.lock = asyncio.Lock()
+        self.work = set()
+
+    def save(self, j, **values):
+        now = int(time.time())
+        previous = j.get("status")
+        if previous in ACTIVE:
+            latest = self.get(j["owner"], j["task_id"])
+            if latest["status"] == "reviewed":
+                j.update(latest)
+                return
+            if latest["status"] == "cancelling" and "status" not in values:
+                j["status"] = "cancelling"
+        j.update(updated=now, **values)
+        with self.db:
+            self.db.execute("INSERT OR REPLACE INTO jobs VALUES(?,?,?,?,?)",
+                            (j["task_id"], j["owner"], j["status"], now, json.dumps(j)))
+        if previous != j["status"] or j["phase"] == "preview":
+            LOGGER.warning("task=%s state=%s", j["task_id"], j["status"])
+
+    def get(self, owner, key):
+        row = self.db.execute("SELECT data FROM jobs WHERE owner=? AND id=?", (owner, key)).fetchone()
+        if not row:
+            raise Refused("not_found")
+        job = json.loads(row[0])
+        if job["status"] == "awaiting_confirmation" and job["expires"] <= time.time():
+            self.save(job, status="expired", phase="expired")
+        return job
+
+    def active(self):
+        return [json.loads(row[0]) for row in self.db.execute(
+            "SELECT data FROM jobs WHERE state IN ('running','cancelling','outcome_unknown')")]
+
+    def spawn(self, coro):
+        task = asyncio.create_task(coro)
+        self.work.add(task)
+        task.add_done_callback(self.work.discard)
+
+    async def handle(self, owner, expires, action, args):
+        if expires <= time.time():
+            raise Refused("authorization_expired")
+        policy = SETTINGS.codex
+        if (action in {"chat_list", "chat_read"} or args.get("chat_id")) and not policy.allow_chat_history:
+            raise Refused("chat_history_disabled")
+        if action == "project_create" and not policy.allow_workspace_write:
+            raise Refused("workspace_write_disabled")
+        if action == "project_create":
+            async with self.lock:
+                if not enabled() or expires <= time.time():
+                    raise Refused("authorization_expired")
+                path = codex.create_folder(args["project"])
+                LOGGER.warning("action=project_create state=completed")
+                return dict(status="completed", project=path.name, project_path=str(path), created=True)
+        if action in {"chat_list", "chat_read"}:
+            project = codex.project_path(args["project"])
+            async with codex.connect() as client:
+                if action == "chat_read":
+                    return await client.history(**args)
+                chats, cursor = await client.chat_page([project.name], args["limit"], args["search"],
+                                                       archived=args["archived"], cursor=args["cursor"])
+                return dict(status="ok", project=project.name, project_path=str(project), chats=chats,
+                            archived=args["archived"], next_cursor=cursor)
+        if action == "list":
+            rows = self.db.execute("SELECT id FROM jobs WHERE owner=? ORDER BY updated DESC,rowid DESC", (owner,)).fetchall()
+            result = []
+            for (key,) in rows:
+                j = self.get(owner, key)
+                if args["project"] and args["project"] != j["project"]:
+                    continue
+                if args["search"] and args["search"].casefold() not in j["project"].casefold():
+                    continue
+                result.append(view(j, brief=True))
+                if len(result) == args["limit"]:
+                    break
+            return {"status": "ok", "tasks": result}
+        if action in {"status", "changes"}:
+            job = self.get(owner, args["task_id"])
+            if action == "changes":
+                return {"status": "ok", "task_id": job["task_id"], "task_status": job["status"],
+                        "diff": job.get("diff"), "commands": job.get("commands"), "files": job.get("files"),
+                        "summary": clean(job.get("answer"), 900), "partial": True}
+            return view(job)
+        if action == "capabilities":
+            names = codex.projects()
+            if args["project"]:
+                names = [codex.project_path(args["project"]).name]
+            async with codex.connect() as client:
+                models = await client.models()
+                chats = await client.chats(names, args["limit"], args["search"]) if policy.allow_chat_history else []
+                return dict(status="ok", models=models, default_model=default_model(models), default_effort="high",
+                            modes=policy.modes(),
+                            host_admin="Acceso al equipo, sudo y red. Requiere todos los scopes, aprobación local y confirmación por encargo.",
+                            always_ask=True, astra_max_without_explicit_request="high", projects=names,
+                            projects_root=str(codex.PROJECTS), can_create_project=policy.allow_workspace_write, can_read_chats=policy.allow_chat_history,
+                            recent_chats=chats, quota=await client.quota(), max_seconds=LIFETIME)
+        async with self.lock:
+            if action == "cancel":
+                return await self.cancel(self.get(owner, args["task_id"]))
+            return await self.submit(owner, expires, action, args)
+
+    async def target(self, client, owner, action, args):
+        model, effort = choose(await client.models(), args)
+        t = dict(model=model, effort=effort, explicit_astra_override=args["explicit_astra_override"])
+        if action == "start":
+            t.update(project=args["project"], create_project=args["create_project"], mode=args["mode"],
+                     source=args["chat_id"], kind="fork" if args["chat_id"] else "new")
+            if t["create_project"] and (t["source"] or t["mode"] not in {"workspace_write", "host_admin"}):
+                raise Refused("invalid_new_project")
+        else:
+            parent = self.get(owner, args["task_id"])
+            if (parent["mode"] == "host_admin") != (args["host_admin"] is True):
+                raise Refused("host_admin_mode_mismatch")
+            if parent["status"] not in {"completed", "cancelled", "failed", "timed_out", "running"} or not parent.get("turn"):
+                raise Refused("not_continuable")
+            steering = parent["status"] == "running"
+            if steering and (parent["model"], parent["effort"]) != (model, effort):
+                raise Refused("active_turn_settings_fixed")
+            t.update(parent=parent["task_id"], project=parent["project"], source=parent["chat_id"],
+                     mode=parent["mode"], kind="steer" if steering else "resume", create_project=False)
+        if t["mode"] not in SETTINGS.codex.modes():
+            raise Refused("mode_disabled")
+        path = codex.project_path(t["project"], t["create_project"])
+        stat = (path.parent if t["create_project"] else path).stat()
+        t["binding"] = [stat.st_dev, stat.st_ino]
+        # The active turn may not be indexed yet. turn/steer requires its exact expectedTurnId.
+        if t["source"] and t["kind"] != "steer":
+            rows = await client.chats([t["project"]], 1, chat_id=t["source"])
+            if not rows:
+                raise Refused("chat_unavailable")
+            if rows[0]["state"] not in {"idle", "notLoaded"}:
+                raise Refused("chat_busy")
+            t["source_updated"] = rows[0]["updated"]
+            if action == "continue":
+                page = await client.rpc("thread/turns/list", threadId=t["source"], limit=1,
+                                        sortDirection="desc", itemsView="notLoaded")
+                if not page["data"] or page["data"][0]["id"] != parent["turn"]:
+                    raise Refused("chat_changed_select_again")
+        return t
+
+    async def submit(self, owner, expires, action, args):
+        requested = digest(action, args)
+        key = args["confirmation_id"]
+        if key:
+            job = self.get(owner, key)
+            if job["digest"] != requested:
+                raise Refused("invalid_confirmation")
+            if job["status"] != "awaiting_confirmation":
+                return view(job)
+        else:
+            with self.db:
+                self.db.execute("""DELETE FROM jobs WHERE updated<? AND state NOT IN
+                                ('running','cancelling','outcome_unknown')""", (int(time.time())-30*86400,))
+            if self.db.execute("SELECT count(*) FROM jobs").fetchone()[0] >= 2000:
+                raise Refused("queue_full")
+        async with codex.connect() as client:
+            target = await self.target(client, owner, action, args)
+            now = int(time.time())
+            if not enabled() or expires <= now:
+                raise Refused("authorization_expired")
+            if not key:
+                job = dict(owner=owner, task_id=secrets.token_urlsafe(18), digest=requested,
+                           created=now, expires=min(expires, now+300), **target)
+                self.save(job, status="awaiting_confirmation", phase="preview")
+                return view(job)
+            if job["expires"] <= now:
+                raise Refused("confirmation_expired")
+            if any(job.get(k) != v for k, v in target.items()):
+                raise Refused("target_changed")
+            steering = job["kind"] == "steer"
+            if not steering and self.active():
+                raise Refused("codex_busy")
+            if steering and self.get(owner, job["parent"])["status"] != "running":
+                raise Refused("turn_ended")
+            self.save(job, status="running", phase="starting", started=now, deadline=now+LIFETIME)
+            if steering:
+                parent = self.get(owner, job["parent"])
+                try:
+                    await client.rpc("turn/steer", threadId=parent["chat_id"], expectedTurnId=parent["turn"],
+                                     input=[{"type": "text", "text": args["prompt"]}])
+                except Refused:
+                    self.save(job, status="failed", phase="steer_rejected", finished=int(time.time()))
+                    raise
+                except (Exception, asyncio.CancelledError):
+                    self.save(job, status="outcome_unknown", phase="steer_unverified")
+                    raise
+                self.save(job, status="completed", phase="steered", finished=int(time.time()))
+            else:
+                self.spawn(self.run(job, args["prompt"]))
+            return view(job)
+
+    async def cancel(self, job):
+        if job["status"] == "awaiting_confirmation":
+            self.save(job, status="cancelled", phase="cancelled")
+        elif job["status"] in ACTIVE and job.get("turn"):
+            self.save(job, status="cancelling", phase="interrupt_requested")
+            async with codex.connect() as client:
+                await client.rpc("turn/interrupt", threadId=job["chat_id"], turnId=job["turn"])
+        elif job["status"] == "running":
+            self.save(job, status="cancelling", phase="interrupt_requested")
+        return view(self.get(job["owner"], job["task_id"]))
+
+    def record(self, job, msg):
+        p = msg["params"]
+        method = msg["method"]
+        turn = p.get("turn", {})
+        if (p.get("threadId") != job["chat_id"] or (p.get("turnId") or turn.get("id")) != job["turn"]
+                or job["status"] not in ACTIVE):
+            return
+        update = {}
+        if method == "turn/completed":
+            state = END.get(turn["status"], "outcome_unknown")
+            if state == "cancelled" and job.get("timeout"):
+                state = "timed_out"
+            update.update(status=state, phase=state, finished=int(time.time()))
+        elif method == "model/rerouted":
+            update["effective_model"] = p["toModel"]
+            if (needs_override(p["toModel"], job["effort"])
+                    and not (needs_override(job["model"], job["effort"]) and job["explicit_astra_override"])):
+                update.update(reason="astra_reroute_blocked", interrupt=True)
+        elif method == "thread/tokenUsage/updated":
+            update["thread_tokens"] = p["tokenUsage"]["total"].get("totalTokens")
+        elif method == "turn/diff/updated":
+            update["diff"] = clean(p["diff"], 2400)
+        elif method in {"item/started", "item/completed"}:
+            item = p["item"]
+            kind = item["type"]
+            if method == "item/started":
+                update["phase"] = kind
+            elif kind == "agentMessage" and item.get("phase") in {None, "final_answer"}:
+                update["answer"] = clean(item.get("text"), 3000)
+                update["answer_truncated"] = len(item.get("text") or "") > 3000
+            elif kind == "commandExecution":
+                commands = job.get("commands", [])
+                update["commands"] = (commands + [dict(status=item.get("status"), exit_code=item.get("exitCode"))])[-10:]
+            elif kind == "fileChange":
+                files = list(job.get("files", []))
+                for change in item.get("changes", []):
+                    path = Path(change["path"])
+                    if path.is_absolute():
+                        try:
+                            path = path.relative_to(codex.PROJECTS / job["project"])
+                        except ValueError:
+                            continue
+                    if ".." not in path.parts and str(path) not in files and len(files) < 20:
+                        files.append(clean(str(path), 120))
+                update["files"] = files
+        if update:
+            self.save(job, **update)
+
+    async def run(self, job, prompt):
+        dispatched = False
+        try:
+            async with asyncio.timeout(LIFETIME + 60), codex.connect() as client:
+                if not enabled() or self.get(job["owner"], job["task_id"])["status"] == "cancelling":
+                    self.save(job, status="cancelled", phase="cancelled", finished=int(time.time()))
+                    return
+                path = codex.project_path(job["project"], job["create_project"])
+                st = (path.parent if job["create_project"] else path).stat()
+                if [st.st_dev, st.st_ino] != job["binding"]:
+                    raise Refused("target_changed")
+                if job["create_project"]:
+                    codex.create_folder(job["project"])
+                thread = await client.prepare(job)
+                self.save(job, chat_id=thread)
+                if self.get(job["owner"], job["task_id"])["status"] == "cancelling" or not enabled():
+                    self.save(job, status="cancelled", phase="cancelled", finished=int(time.time()))
+                    return
+                dispatched = True
+                reply = await client.rpc("turn/start", threadId=thread, input=[{"type": "text", "text": prompt}],
+                                         permissions=codex.permission(job["mode"]), approvalPolicy="never", model=job["model"],
+                                         effort=job["effort"], clientUserMessageId=job["task_id"])
+                stop = self.get(job["owner"], job["task_id"])["status"] == "cancelling"
+                self.save(job, turn=reply["turn"]["id"], phase="working", effective_model=job["model"])
+                client.event = lambda msg: self.record(job, msg)
+                for msg in client.pending:
+                    client.event(msg)
+                if stop and job["status"] in ACTIVE:
+                    await self.cancel(job)
+                if job["kind"] != "resume":
+                    try:
+                        await client.rpc("thread/name/set", threadId=thread, name=f"DSM · {job['project']} · {job['task_id'][:6]}")
+                    except Refused:
+                        self.save(job, reason="title_unavailable")
+                await self.watch(client, job)
+        except Exception as exc:
+            if job["status"] in ACTIVE:
+                state = "outcome_unknown" if dispatched and not (
+                    isinstance(exc, Refused) and not job.get("turn")) else "failed"
+                self.save(job, status=state, phase=state, reason=str(exc) if isinstance(exc, Refused) else "connection_lost",
+                          **({"finished": int(time.time())} if state == "failed" else {}))
+                if dispatched and job.get("turn"):
+                    self.spawn(self.recover(job))
+
+    async def watch(self, client, job):
+        while job["status"] in ACTIVE:
+            if time.time() >= job["deadline"] or not enabled() or job.get("interrupt"):
+                self.save(job, timeout=time.time() >= job["deadline"], status="cancelling", phase="interrupt_requested")
+                await client.rpc("turn/interrupt", threadId=job["chat_id"], turnId=job["turn"])
+                async with asyncio.timeout(15):
+                    while job["status"] in ACTIVE:
+                        await client.receive()
+                return
+            try:
+                async with asyncio.timeout(5):
+                    await client.receive()
+            except TimeoutError:
+                pass
+
+    async def recover(self, job):
+        """Read the known turn after a restart. Never submit the instruction a second time."""
+        for _ in range(750):
+            if self.get(job["owner"], job["task_id"])["status"] not in ACTIVE:
+                return
+            try:
+                async with codex.connect() as client:
+                    tid = job["chat_id"]
+                    page = await client.rpc("thread/turns/list", threadId=tid, limit=20,
+                                            sortDirection="desc", itemsView="notLoaded")
+                    turn = next((t for t in page["data"] if t["id"] == job["turn"]), None)
+                    if turn and turn["status"] in END:
+                        result = await client.rpc("thread/items/list", threadId=tid, turnId=job["turn"],
+                                                  limit=10, sortDirection="desc", deferOutput={})
+                        for row in reversed(result["data"]):
+                            item = row.get("item", row)
+                            if item.get("type") == "agentMessage":
+                                self.record(job, dict(method="item/completed", params=dict(
+                                    threadId=tid, turnId=job["turn"], item=item)))
+                        self.record(job, dict(method="turn/completed", params=dict(threadId=tid, turn=turn)))
+                        return
+                    if turn and (time.time() >= job["deadline"] or not enabled() or
+                                 self.get(job["owner"], job["task_id"])["status"] == "cancelling"):
+                        await client.rpc("turn/interrupt", threadId=tid, turnId=job["turn"])
+            except Exception:
+                pass
+            await asyncio.sleep(5)
+
+    def restart(self):
+        for job in self.active():
+            self.save(job, status="cancelling" if job["status"] == "cancelling" and job.get("turn")
+                      else "outcome_unknown", phase="worker_interrupted")
+            if job.get("turn"):
+                self.spawn(self.recover(job))
+
+
+if __name__ == "__main__":
+    # Local console after dropping privileges. Never open the owner database as root.
+    import os
+    import sys
+
+    if os.geteuid() == 0 or len(sys.argv) != 2:
+        raise SystemExit(2)
+    jobs = Jobs()
+    for job in jobs.active():
+        if job["task_id"] == sys.argv[1] and job["status"] == "outcome_unknown":
+            jobs.save(job, status="reviewed", phase="reviewed", finished=int(time.time()))
+            break
+    else:
+        raise SystemExit("not_reviewable")

@@ -1,0 +1,13 @@
+[Unit]
+Description=Refresh DSM OneDrive copy outside scheduled backup windows
+
+[Timer]
+OnCalendar=*-*-* 00:15:00 UTC
+OnCalendar=*-*-* 05,07,10,16,20:45:00 UTC
+AccuracySec=1min
+# Avoid catch-up starts during production backups after boot.
+Persistent=false
+Unit=dsm-backup-reader.service
+
+[Install]
+WantedBy=timers.target
