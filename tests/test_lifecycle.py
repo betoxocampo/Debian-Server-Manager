@@ -75,7 +75,7 @@ class LifecycleTests(unittest.TestCase):
         self.apply()
         self.version(self.v2)
         other = self.layout.releases / self.v2
-        other.mkdir()
+        other.mkdir(mode=0o700)
         (other / "note").write_text("keep")
         with self.assertRaisesRegex(ValueError, "release already exists"):
             self.apply()
