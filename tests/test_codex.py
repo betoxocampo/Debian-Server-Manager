@@ -1,3 +1,4 @@
+import json
 import asyncio
 import tempfile
 import time
@@ -277,6 +278,38 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
         self.fake.turn = "manual"
         with self.assertRaisesRegex(Refused, "chat_changed"):
             await self.call("continue", args)
+
+    async def test_unicode_task_results_fit_worker_and_broker(self):
+        key = await self.start()
+        await self.finish()
+        job = self.store.get(OWNER, key)
+        self.store.save(job, answer="🙂" * 3000, answer_truncated=False, diff="界" * 2400,
+                        files=[str(n) + "界" * 110 for n in range(20)])
+        status = await self.call("status", dict(task_id=key))
+        changes = await self.call("changes", dict(task_id=key))
+        for result in (status, changes):
+            self.assertLess(len(json.dumps(result).encode()) + 1, tools.MESSAGE_LIMIT)
+        self.assertTrue(status["answer_truncated"])
+        self.assertTrue(status["answer"].startswith("🙂"))
+        self.assertTrue(changes["changes_truncated"])
+        self.assertTrue(changes["diff"].startswith("界"))
+        self.assertTrue(changes["files"])
+        self.assertEqual(self.store.get(OWNER, key)["answer"], job["answer"])
+
+    async def test_recovery_finishes_when_items_unavailable(self):
+        key = await self.start()
+        await self.finish()
+        job = self.store.get(OWNER, key)
+        self.store.save(job, status="outcome_unknown", answer="Conservado")
+        rpc = AsyncMock(side_effect=[{"data": [{"id": "t1", "status": "completed"}]},
+                                    Refused("codex_rpc_thread_items_list_failed")])
+        with patch.object(self.fake, "rpc", rpc):
+            await asyncio.wait_for(self.store.recover(job), 1)
+        result = await self.call("status", dict(task_id=key))
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["answer"], "Conservado")
+        self.assertEqual(result["reason"], "recovery_items_unavailable")
+        self.assertFalse(self.store.active())
 
     async def test_recovery_never_replays(self):
         key = await self.start()

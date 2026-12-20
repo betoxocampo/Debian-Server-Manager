@@ -14,6 +14,10 @@ Las pruebas se ejecutaron sin privilegios, con restricciones de lectura, escritu
 
 Las pruebas de ciclo de vida usan un árbol de archivos y transacciones reales en un directorio temporal. El host, las cuentas y la activación de servicios se simulan. Comprueban repetición de instalación, preservación de contenido y permisos, adopción, reversión, configuración incompleta, contención, archivos alterados, recuperación de una transacción pendiente, entradas de tar rechazadas, manifiesto y rechazo de firma simulado, selección de integraciones y aprobación local vinculada. La revisión por patrones de material público no garantiza ausencia de cualquier secreto.
 
+## Regresiones posteriores a 0.12.2
+
+Tres pruebas adicionales cubren la consulta de salud con monitores opcionales desactivados, la recuperación de un turno finalizado cuando falla la lectura de mensajes y el tamaño de las respuestas de estado y cambios con texto Unicode. Usan datos sintéticos y no requieren una cuenta de Codex.
+
 ## Cambios comprobados en 0.12.2
 
 Ocho pruebas nuevas cubren interrupciones antes de publicar la marca de preparación, conservación de directorios desconocidos, recuperación sin lanzador, detección de una unidad de Paper personalizada, requisitos del llavero y lectura de eventos y sonidos con permisos restringidos. Los registros de prueba incluyen enlaces, una tubería y datos caducados.

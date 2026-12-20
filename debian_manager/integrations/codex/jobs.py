@@ -12,6 +12,9 @@ import sqlite3
 import time
 from pathlib import Path
 
+from websockets.exceptions import ConnectionClosed
+
+from debian_manager.admin.policy import MESSAGE_LIMIT
 from debian_manager.integrations.codex import client as codex
 from debian_manager.integrations.codex.client import Refused, clean
 from debian_manager.mcp.codex import enabled
@@ -48,6 +51,19 @@ def digest(action, args):
     return hashlib.sha256(json.dumps([action, data], sort_keys=True).encode()).hexdigest()
 
 
+def fit_result(result, fields, flag):
+    """Shorten only the response copy, accounting for ASCII escaping at both hops."""
+    while len(json.dumps(result)) + 1 >= MESSAGE_LIMIT:
+        candidates = [k for k in fields if result.get(k)]
+        if not candidates:
+            break  # The worker still rejects oversized metadata.
+        key = max(candidates, key=lambda k: len(json.dumps(result[k])))
+        value = result[key]
+        result[key] = value[:len(value) // 2]
+        result[flag] = True
+    return result
+
+
 def view(job, brief=False):
     keys = ["task_id", "status", "project", "chat_id", "mode", "kind", "model", "effort", "created", "updated",
             "effective_model", "parent", "phase"]
@@ -65,7 +81,7 @@ def view(job, brief=False):
         result.update(confirmation_id=job["task_id"], next_step="ask_owner_model_effort_and_target")
     if job.get("kind") == "steer":
         result["follow_task_id"] = job["parent"]
-    return result
+    return fit_result(result, ("answer",), "answer_truncated")
 
 
 class Jobs:
@@ -151,9 +167,10 @@ class Jobs:
         if action in {"status", "changes"}:
             job = self.get(owner, args["task_id"])
             if action == "changes":
-                return {"status": "ok", "task_id": job["task_id"], "task_status": job["status"],
-                        "diff": job.get("diff"), "commands": job.get("commands"), "files": job.get("files"),
-                        "summary": clean(job.get("answer"), 900), "partial": True}
+                changes = {"status": "ok", "task_id": job["task_id"], "task_status": job["status"],
+                           "diff": job.get("diff"), "commands": job.get("commands"), "files": job.get("files"),
+                           "summary": clean(job.get("answer"), 900), "partial": True}
+                return fit_result(changes, ("diff", "files", "summary"), "changes_truncated")
             return view(job)
         if action == "capabilities":
             names = codex.projects()
@@ -393,11 +410,17 @@ class Jobs:
                                             sortDirection="desc", itemsView="notLoaded")
                     turn = next((t for t in page["data"] if t["id"] == job["turn"]), None)
                     if turn and turn["status"] in END:
-                        result = await client.rpc("thread/items/list", threadId=tid, turnId=job["turn"],
-                                                  limit=10, sortDirection="desc", deferOutput={})
-                        for row in reversed(result["data"]):
-                            item = row.get("item", row)
-                            if item.get("type") == "agentMessage":
+                        # The turn is final even when its optional transcript cannot be read.
+                        try:
+                            result = await client.rpc("thread/items/list", threadId=tid, turnId=job["turn"],
+                                                      limit=10, sortDirection="desc", deferOutput={})
+                            items = [row.get("item", row) for row in reversed(result["data"])]
+                        except (Refused, ConnectionClosed, OSError, ValueError, KeyError, TypeError, AttributeError):
+                            self.save(job, reason=job.get("reason") or "recovery_items_unavailable")
+                            items = []
+                        for item in items:
+                            if (isinstance(item, dict) and item.get("type") == "agentMessage"
+                                    and isinstance(item.get("text"), str)):
                                 self.record(job, dict(method="item/completed", params=dict(
                                     threadId=tid, turnId=job["turn"], item=item)))
                         self.record(job, dict(method="turn/completed", params=dict(threadId=tid, turn=turn)))
