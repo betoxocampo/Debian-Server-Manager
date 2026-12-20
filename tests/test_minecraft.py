@@ -1,5 +1,6 @@
 import hashlib
 import io
+import json
 import os
 import tarfile
 import tempfile
@@ -198,6 +199,43 @@ class MinecraftTests(unittest.TestCase):
             {'time_local': '17:20:10', 'level': 'INFO', 'event': 'server_ready'},
             {'time_local': '17:20:11', 'level': 'WARN', 'event': 'activity'},
         ]})
+
+    def test_private_paper_events_use_only_fresh_classified_telemetry(self):
+        from debian_manager.collectors import telemetry
+        from debian_manager.integrations.minecraft import status
+
+        logs = self.server / "logs"
+        logs.mkdir()
+        (logs / "latest.log").write_text("[09:10:11 INFO]: Done (2s)\n[09:11:12 WARN]: private fixture\n")
+        snapshot = self.server.parent / "minecraft.json"
+        with (patch.object(status, "ROOT", self.server), patch.object(status, "SNAPSHOT", snapshot),
+              patch.object(telemetry.system, "service_status", return_value={"ActiveState": "inactive"})):
+            data = telemetry.minecraft_report()
+            self.assertNotIn("private fixture", json.dumps(data))
+            snapshot.write_text(json.dumps(data))
+            with patch.object(status, "_log_tail", side_effect=PermissionError):
+                self.assertEqual(status.events(1), {"status": "ok", "events": [
+                    {"time_local": "09:11:12", "level": "WARN", "event": "activity"}]})
+                for change in ({"expires_at": 0}, {"event_root": "another server"},
+                               {"events": [{"message": "private fixture"}]}, {"events": [None]}):
+                    snapshot.write_text(json.dumps(data | change))
+                    self.assertEqual(status.events(), {"status": "unavailable", "events": []})
+
+    def test_paper_log_collector_skips_links_and_pipes(self):
+        from debian_manager.integrations.minecraft import status
+
+        logs = self.server / "logs"
+        logs.mkdir()
+        log = logs / "latest.log"
+        with patch.object(status, "ROOT", self.server):
+            log.symlink_to(self.server / "server.properties")
+            self.assertEqual(status.events()["status"], "unavailable")
+            log.unlink()
+            os.mkfifo(log)
+            self.assertEqual(status.events()["status"], "unavailable")
+            logs.rename(self.server / "other")
+            logs.symlink_to("other")
+            self.assertEqual(status.events()["status"], "unavailable")
 
 
 if __name__ == '__main__':

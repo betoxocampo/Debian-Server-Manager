@@ -4,8 +4,10 @@ from __future__ import annotations
 from debian_manager.config.runtime import INSTALLED, SETTINGS
 
 import json
+import os
 import re
 import socket
+import stat
 import struct
 import time
 from pathlib import Path
@@ -17,6 +19,13 @@ SNAPSHOT = Path("/var/lib/debian-server-manager/minecraft.json")
 JAVA_PORT = SETTINGS.minecraft.java_port
 LEGACY_EVENT_LINE = re.compile(r"^\[(\d{2}:\d{2}:\d{2}) (INFO|WARN|ERROR|FATAL)\]: (.*)$")
 PAPER_EVENT_LINE = re.compile(r"^\[(\d{2}:\d{2}:\d{2})\] \[[^\]]+/(INFO|WARN|ERROR|FATAL)\]: (.*)$")
+EVENT_PREFIXES = {
+    "Starting minecraft server version ": "server_starting",
+    "Done (": "server_ready",
+    "Stopping server": "server_stopping",
+    "Saving worlds": "saving_worlds",
+    "Can't keep up!": "server_lag",
+}
 
 
 def _varint(number: int) -> bytes:
@@ -68,15 +77,21 @@ def _ping() -> dict:
     }
 
 
-def _telemetry() -> dict:
+def _snapshot() -> dict:
     try:
         with SNAPSHOT.open("rb") as stream:
             info = json.loads(stream.read(32769))
-        if info["expires_at"] < time.time():
+        now = time.time()
+        if not now < info["expires_at"] <= now + 180:
             return {}
-        return {key: info[key] for key in ("tps", "mspt", "players", "sampled_at") if key in info}
+        return info
     except (OSError, KeyError, ValueError, TypeError):
         return {}
+
+
+def _telemetry() -> dict:
+    info = _snapshot()
+    return {key: info[key] for key in ("tps", "mspt", "players", "sampled_at") if key in info}
 
 
 def _process(pid: int) -> dict:
@@ -103,32 +118,65 @@ def status() -> dict:
     }
 
 
-def events(lines: int = 30) -> dict:
-    if not 1 <= lines <= 50:
-        raise ValueError("lines must be between 1 and 50")
+def _log_tail() -> list[str]:
+    """Read a bounded tail without following log links or waiting on a FIFO."""
+    flags = os.O_DIRECTORY | os.O_NOFOLLOW | os.O_PATH
+    root = os.open(ROOT, flags)
     try:
-        with (ROOT / "logs" / "latest.log").open("rb") as stream:
-            size = stream.seek(0, 2)
-            stream.seek(max(0, size - 256 * 1024))
-            raw = stream.read(256 * 1024).decode("utf-8", "replace").splitlines()
-    except OSError:
-        return {"status": "unavailable", "events": []}
+        logs = os.open("logs", flags, dir_fd=root)
+    finally:
+        os.close(root)
+    try:
+        fd = os.open("latest.log", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=logs)
+    finally:
+        os.close(logs)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            raise OSError("not a regular Paper log")
+        limit = 256 * 1024
+        raw = os.pread(fd, limit, max(0, info.st_size - limit))
+        return raw.decode("utf-8", "replace").splitlines()[-50:]
+    finally:
+        os.close(fd)
+
+
+def collect_events(lines: int = 50) -> list[dict]:
+    """Keep only classified data, even when called by host telemetry."""
     result = []
-    for line in raw[-lines:]:
+    for line in _log_tail()[-lines:]:
         match = PAPER_EVENT_LINE.match(line) or LEGACY_EVENT_LINE.match(line)
         if not match:
             continue
         logged_at, level, message = match.groups()
         event = "activity"
-        for prefix, name in (
-            ("Starting minecraft server version ", "server_starting"),
-            ("Done (", "server_ready"),
-            ("Stopping server", "server_stopping"),
-            ("Saving worlds", "saving_worlds"),
-            ("Can't keep up!", "server_lag"),
-        ):
+        for prefix, name in EVENT_PREFIXES.items():
             if message.startswith(prefix):
                 event = name
                 break
         result.append({"time_local": logged_at, "level": level, "event": event})
-    return {"status": "ok", "events": result}
+    return result
+
+
+def _valid_event(row) -> bool:
+    return (isinstance(row, dict) and set(row) == {"time_local", "level", "event"}
+            and isinstance(row["time_local"], str)
+            and re.fullmatch(r"[0-9]{2}:[0-9]{2}:[0-9]{2}", row["time_local"]) is not None
+            and row["level"] in ("INFO", "WARN", "ERROR", "FATAL")
+            and (row["event"] == "activity" or row["event"] in EVENT_PREFIXES.values()))
+
+
+def events(lines: int = 30) -> dict:
+    if not 1 <= lines <= 50:
+        raise ValueError("lines must be between 1 and 50")
+    try:
+        rows = collect_events(lines)
+    except PermissionError:
+        # Fresh Paper installations keep the server directory private.
+        info = _snapshot() if SETTINGS.server.telemetry else {}
+        rows = info.get("events") if info.get("event_root") == str(ROOT) else None
+        if not isinstance(rows, list) or len(rows) > 50 or not all(map(_valid_event, rows)):
+            return {"status": "unavailable", "events": []}
+    except OSError:
+        return {"status": "unavailable", "events": []}
+    return {"status": "ok", "events": rows[-lines:]}

@@ -32,10 +32,12 @@ def systemctl(*args, check=True):
     return run("/usr/bin/systemctl", "--no-ask-password", *args, check=check)
 
 
-def discover():
-    return {service: systemctl("show", service + ".service", "-p", "LoadState", "--value",
-                               check=False).stdout.strip() == "loaded"
-            for service in ("minecraft", "tailscaled", "noip-duc", "openai-tunnel")}
+def discover(minecraft_unit="minecraft.service"):
+    units = {"minecraft": minecraft_unit, "tailscaled": "tailscaled.service",
+             "noip-duc": "noip-duc.service", "openai-tunnel": "openai-tunnel.service"}
+    return {name: (systemctl("show", unit, "-p", "LoadState", "--value",
+                             check=False).stdout.strip() == "loaded" if unit else None)
+            for name, unit in units.items()}
 
 
 def build_environment(target):

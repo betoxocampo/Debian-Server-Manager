@@ -16,6 +16,7 @@ from pathlib import Path
 from debian_manager.collectors import debian
 from debian_manager.integrations.codex import projects as git_projects
 from debian_manager.integrations.minecraft import operations as minecraft
+from debian_manager.integrations.minecraft import status as minecraft_status
 from debian_manager.collectors import network
 from debian_manager.collectors import security_status
 from debian_manager.collectors import storage_health
@@ -44,6 +45,11 @@ def publish(path: Path, data: dict, mode: int = 0o640) -> None:
 
 def minecraft_report() -> dict:
     result = {"sampled_at": system.now(), "expires_at": time.time() + 180}
+    try:
+        result["events"] = minecraft_status.collect_events()
+        result["event_root"] = str(minecraft_status.ROOT)
+    except OSError:
+        pass  # The log can be absent during startup or rotation.
     if system.service_status("minecraft").get("ActiveState") != "active":
         return result
     for command in ("list", "tps", "mspt"):

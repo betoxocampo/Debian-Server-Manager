@@ -16,7 +16,7 @@ from .host import Host, discover, render
 from .manager import Manager
 from .provision import provision, PACKAGES
 from .migrations import adopt, legacy
-from .releases import latest, publish_source, source_version
+from .releases import keyring_status, latest, publish_source, source_version
 
 SOURCE = Path(__file__).resolve().parents[2]
 
@@ -59,8 +59,14 @@ def execute(args):
         publish_source(SOURCE, args.destination)
         return "Sign manifest.json separately before publishing."
     if action == "status":
+        try:
+            unit = load(fs.config).minecraft.service
+        except FileNotFoundError:
+            unit = Settings().minecraft.service
+        except PermissionError:
+            unit = None
         return {"version": source_version(SOURCE), "services": host.services({"debian-mcp.service", "debian-mcp.socket"}),
-                "detected": discover()}
+                "detected": discover(unit)}
     if os.geteuid() != 0:
         raise ValueError("use sudo")
     if action == "provision":
@@ -77,7 +83,11 @@ def execute(args):
         cfg = load()
         host.preflight(cfg)
         host.health()
-        return {"mcp": "ok", "detected": discover(), "updates_configured": bool(cfg.updates.repository)}
+        key = keyring_status(fs.etc / "trust/release.pgp")
+        repository = bool(cfg.updates.repository)
+        return {"mcp": "ok", "detected": discover(cfg.minecraft.service),
+                "updates_configured": repository and key == "present",
+                "update_repository_configured": repository, "update_keyring": key}
     if action == "update":
         initial = manager.check()
         if not initial:
@@ -100,6 +110,7 @@ def execute(args):
                     raise ValueError("installation changed during download; retry")
                 return manager.apply(source, cfg, raw)
     if action in ("install", "migrate", "configure"):
+        manager.require_idle_transaction()
         adopting = action == "migrate" or getattr(args, "adopt", False)
         if legacy(fs) and not adopting:
             raise ValueError("legacy installation detected; review migrate --dry-run")
@@ -119,7 +130,7 @@ def execute(args):
         else:
             raw = cfg.dump().encode()
         if args.dry_run:
-            return {"legacy": legacy(fs), "detected": discover(), "managed": sorted(render(SOURCE, cfg)),
+            return {"legacy": legacy(fs), "detected": discover(cfg.minecraft.service), "managed": sorted(render(SOURCE, cfg)),
                     "candidate": cfg.dump()}
         if adopting and not args.config:
             raise ValueError("review migrate --dry-run, then supply --config with the reviewed settings")

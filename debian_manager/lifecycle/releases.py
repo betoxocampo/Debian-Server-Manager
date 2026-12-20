@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
+import stat
 import subprocess
 import tarfile
 import time
@@ -119,8 +120,21 @@ def fetch(url, limit):
     return result.stdout
 
 
+def keyring_status(keyring):
+    """Check local prerequisites only. sqv authenticates the actual manifest."""
+    try:
+        info = keyring.lstat()
+    except FileNotFoundError:
+        return "missing"
+    except OSError:
+        return "unreadable"
+    if not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022 or not info.st_size:
+        return "unsafe_or_empty"
+    return "present"
+
+
 def verify(directory, keyring):
-    if keyring.is_symlink() or not keyring.is_file() or keyring.stat().st_uid or keyring.stat().st_mode & 0o022:
+    if keyring_status(keyring) != "present":
         raise ValueError("missing or unsafe local release keyring")
     subprocess.run(["/usr/bin/sqv", "--keyring", str(keyring), "--signature-file",
                     str(directory / "manifest.json.sig"), str(directory / "manifest.json")],

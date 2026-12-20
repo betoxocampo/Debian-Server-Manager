@@ -1,5 +1,6 @@
 """Read Paper's generated sound registry as data, without loading Java code."""
-from debian_manager.config.runtime import INSTALLED, SETTINGS
+from debian_manager.config.runtime import SETTINGS
+from debian_manager.config.settings import Minecraft
 
 import io
 import json
@@ -10,6 +11,7 @@ from pathlib import Path
 from typing import Literal
 
 PAPER = Path(SETTINGS.minecraft.directory) / "paper.jar"
+PROVISIONED_SERVER = Path(Minecraft().directory)
 KEYS = "io/papermc/paper/registry/keys/SoundEventKeys.class"
 RESOURCE = re.compile(r"(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+")
 Category = Literal["master", "music", "record", "weather", "block", "hostile",
@@ -79,8 +81,16 @@ def list_sounds(query="", prefix="", offset=0, limit=10):
             or type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 50):
         raise ValueError("invalid_filter")
     try:
-        stat = PAPER.stat()
-        version, names = _catalog(PAPER, (stat.st_ino, stat.st_mtime_ns, stat.st_size))
+        path = PAPER
+        try:
+            stat = path.stat()
+        except PermissionError:
+            if path.parent != PROVISIONED_SERVER:
+                raise
+            # The provisioner puts the public JAR outside the private server directory.
+            path = PROVISIONED_SERVER.parent / "paper.jar"
+            stat = path.stat()
+        version, names = _catalog(path, (stat.st_ino, stat.st_mtime_ns, stat.st_size))
     except (OSError, ValueError, KeyError, IndexError, zipfile.BadZipFile):
         return {"status": "unavailable", "version": None, "sounds": None}
     query, prefix = (s.strip().lower().removeprefix("minecraft:") for s in (query, prefix))

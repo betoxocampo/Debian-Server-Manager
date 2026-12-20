@@ -9,6 +9,8 @@ Usa Debian 13 amd64, systemd, Python 3.13 y un reloj sincronizado. Necesitas una
 3. Ejecuta `sudo ./install.sh`. Opcionalmente añade `--config /root/dsm.toml`. Se crean las identidades de servicio que faltan, los directorios, el entorno por versión y las unidades seleccionadas. Una segunda instalación detecta la existente.
 4. Ejecuta `sudo dsm doctor`. El modo limitado admite dos herramientas. El endpoint HTTP es `/mcp` sobre `/run/debian-server-manager/mcp.sock` y espera Host local. Respeta los permisos del socket. Para trabajar en desarrollo sin privilegios también puedes iniciar `.venv/bin/python -m debian_manager.server --visibility private` con un cliente stdio en una máquina de prueba.
 
+En `sudo dsm doctor` y `sudo dsm status`, `detected.minecraft` corresponde a la unidad configurada en `minecraft.service`. Indica si systemd reconoce la unidad, independientemente de que esté en ejecución. Si la cuenta no puede leer la configuración, `dsm status` devuelve `null` para ese dato.
+
 ## Configuración duradera
 
 Después de instalar, conserva los valores anteriores al preparar cualquier cambio. La entrada que entregas a `configure` representa la configuración completa. Un campo omitido toma su valor predeterminado.
@@ -92,11 +94,13 @@ sudo dsm update
 sudo dsm doctor
 ```
 
+En `sudo dsm doctor`, `update_repository_configured` indica si hay un repositorio y `update_keyring` informa del estado local del llavero. Para obtener `updates_configured=true` se necesitan ambos. El llavero debe ser un archivo regular no vacío de root, sin permisos de escritura para grupo u otros. El diagnóstico local no comprueba la identidad de la clave ni la disponibilidad de una publicación.
+
 `--check` autentica el manifiesto. `--dry-run` verifica y extrae una versión nueva en almacenamiento temporal, comprueba el host y enumera archivos gestionados. La actualización completa conserva los bytes del TOML y registra la transacción. Se comprueban firma con sqv, compatibilidad, vencimiento, versión, límites, tamaño y SHA-256. El entorno usa ruedas fijadas por hash. La descarga se ejecuta sin privilegios y la instalación de dependencias se realiza sin índice. Revisa el resultado mediante `journalctl -u dsm-update-check.service`.
 
-Después de una reversión, la versión más alta aceptada sigue siendo el límite contra retrocesos. Publica un número superior para distribuir una corrección. Un cambio de esquema incompatible exige primero una versión de transición. DSM 0.12.1 admite el esquema 1. No edites archivos instalados para saltarte los controles.
+Después de una reversión, la versión más alta aceptada sigue siendo el límite contra retrocesos. Publica un número superior para distribuir una corrección. Un cambio de esquema incompatible exige primero una versión de transición. DSM 0.12.2 admite el esquema 1. No edites archivos instalados para saltarte los controles.
 
-Las actualizaciones se excluyen entre sí desde la descarga. Los cambios administrativos se bloquean durante la preparación y activación. Modificar únicamente los ajustes de consulta de versiones no requiere reiniciar el MCP. Si una preparación fallida deja un árbol parcial, el siguiente intento lo aparta en un subdirectorio con prefijo `.retained-` dentro de `releases`. No se purga de forma automática. Revisa el espacio libre y las referencias de recuperación antes de limpiar versiones.
+Las actualizaciones se excluyen entre sí desde la descarga. Los cambios administrativos se bloquean durante la preparación y activación. Modificar únicamente los ajustes de consulta de versiones no requiere reiniciar el MCP. Una interrupción antes de crear la marca de preparación puede dejar un directorio `.preparing-*` que no bloquea el reintento. Si queda un árbol parcial con marca y nombre de versión, el siguiente intento lo aparta en un subdirectorio con prefijo `.retained-` dentro de `releases`. No se purga de forma automática. Revisa el espacio libre y las referencias de recuperación antes de limpiar versiones.
 
 ## Errores frecuentes
 
