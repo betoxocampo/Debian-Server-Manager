@@ -3,12 +3,27 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from debian_manager.collectors import network
+from debian_manager.collectors import debian, network
 from debian_manager.collectors import security_status
 from debian_manager.collectors import storage_health
 
 
 class DiagnosticsTests(unittest.TestCase):
+    def test_health_only_recommends_configured_monitors(self):
+        for timers in ({}, {"host": "host.timer"}):
+            states = {k: {"ActiveState": "active"} for k in debian.SERVICES}
+            states.update({k: {} for k in debian.WORKERS})
+            states.update({k: {"ActiveState": "inactive", "UnitFileState": "enabled"} for k in timers})
+            with (patch.object(debian, "TIMERS", timers),
+                  patch.object(debian, "units", return_value=states),
+                  patch.object(debian, "reboot_info", return_value=dict(
+                      reboot_marker=False, kernel_matches_link=True, shutdown_scheduled=False)),
+                  patch.object(debian, "pressure", return_value={}),
+                  patch.object(debian.system, "json_command", return_value=("ok", [])),
+                  patch.object(debian.system, "command", return_value=(0, "running")),
+                  patch.object(debian.system, "load_report", return_value={})):
+                self.assertEqual(debian.health()["resumable_monitors"], list(timers))
+
     def test_wifi_fallback_reports_configured_and_actual_interfaces(self):
         sample = {"interfaces": [{"name": "eth0", "kind": "ethernet"}, {"name": "wlan0", "kind": "wifi"}],
                   "service_ipv4": {"addresses": [{"interface": "wlan0"}]},

@@ -18,6 +18,8 @@ sudo dsm status
 
 The default Unix socket provides a limited catalog. For local read access, prepare a root-owned copy of `/etc/debian-server-manager/config.toml`, set `server.visibility` to `private` and run `sudo dsm configure --config /root/dsm.toml`. Use `--dry-run` first. Keep private mode away from a network. Remote operation requires OAuth, a separately secured transport and an owner identity. See the [example configuration](../../config/config.example.toml).
 
+`debian_health` only suggests resuming configured monitors. Codex task results flag shortened responses with `answer_truncated` or `changes_truncated`. Recovery preserves a confirmed final turn state even when messages are unavailable. Check the task status before retrying a prompt.
+
 Ask “How is my server doing?” or “Which Debian updates are available?” with the corresponding read tools. Use `server_info` to discover available tools. Codex requests default to read-only, including for fully scoped owners. Host administration requires explicit opt-in, full scopes, separate console approval via `sudo dsm-admin approve-codex ID` and confirmation of the same request. Treat all logs and external responses as untrusted data.
 
 ## Releases and recovery

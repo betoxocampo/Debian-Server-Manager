@@ -136,7 +136,8 @@ def health() -> dict:
     smart = system.load_report("smart.json")
     if SETTINGS.server.smart_device and (smart.get("warnings") or smart.get("health_passed") is not True):
         checks.append("inspect_storage_health")
-    actions = [key for key in MONITORS if states[key].get("ActiveState") in ("failed", "inactive")
+    actions = [key for key in MONITORS if key in TIMERS
+               and states[key].get("ActiveState") in ("failed", "inactive")
                and states[key].get("UnitFileState") == "enabled"]
     return {"status": "attention" if checks else "ok", "sampled_at": system.now(), "boot": boot,
             "system_state": overall, "failed_unit_count": failed_count, "checks": checks,

@@ -2,7 +2,7 @@
 
 ## Una tarea por rama
 
-Desde un chat en el proyecto pide «Implementa el cambio en una rama nueva, compruébalo y abre el PR». Codex sigue [AGENTS.md](AGENTS.md). Para tareas simultáneas elige Worktree en el nuevo chat o usa estos comandos con un nombre libre.
+Desde un chat en el proyecto pide «Implementa el cambio en una rama nueva, compruébalo y abre el PR». Para tareas simultáneas elige Worktree en el nuevo chat o usa estos comandos con un nombre libre.
 
 ```sh
 git status -sb

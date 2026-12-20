@@ -5,6 +5,7 @@
 | `debian_manager/server.py` y `mcp/` | Transporte stdio o HTTP en socket Unix, catálogo, esquemas y peticiones al broker |
 | `collectors/` | Debian, sistema, red, energía, almacenamiento, seguridad y publicación periódica de telemetría |
 | `integrations/` | Adaptadores independientes para Paper y RCON, Codex, No-IP, Tailscale y túnel |
+| `integrations/codex/jobs.py` | Recupera el estado de turnos sin reenviar prompts y limita el tamaño de las respuestas de estado y cambios sin modificar los datos guardados |
 | `admin/` | Consola, broker de operaciones permitidas, validación, solicitudes persistentes y suspensión opcional |
 | `security/` | Autenticación OAuth, vinculación al propietario y aprobaciones locales |
 | `config/` y `core/` | Configuración TOML tipada, validadores y utilidades de procesos |
