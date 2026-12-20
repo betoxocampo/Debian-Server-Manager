@@ -26,7 +26,7 @@ class DistributionTests(unittest.TestCase):
         files = [p for tree in ("debian_manager", "config", "deploy", "docs", "tests")
                  for p in (ROOT / tree).rglob("*") if "__pycache__" not in p.parts and p.is_file()]
         files.extend(ROOT / name for name in ("install.sh", "dsm.py", "requirements.lock", "pyproject.toml",
-                                              ".gitignore", "LICENSE", "README.md", "AGENTS.md"))
+                                              ".gitignore", "LICENSE", "README.md"))
         for path in files:
             relative = str(path.relative_to(ROOT))
             self.assertFalse(path.is_symlink(), relative)

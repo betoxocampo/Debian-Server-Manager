@@ -37,7 +37,7 @@ La versión 0.12.2 admite hasta 55 herramientas con todas las integraciones acti
 
 | Herramienta | Uso y límites |
 | --- | --- |
-| `debian_health()` | Arranque, kernel actual y enlace local, marca de reinicio y paquetes, apagado programado, unidades fallidas, servicios, temporizadores, presión PSI a 60 s, inodos y espacio. Muestra temporizadores de monitorización recuperables |
+| `debian_health()` | Arranque, kernel actual y enlace local, marca de reinicio y paquetes, apagado programado, unidades fallidas, servicios, temporizadores, presión PSI a 60 s, inodos y espacio. Solo propone reanudar monitores configurados y habilitados |
 | `debian_maintenance()` | Auditoría dpkg sin mostrar texto libre, simulación APT, tareas de actualización y copia y reinicio pendiente. Los trabajadores desconocidos quedan explícitos |
 | `debian_incidents(boot="current", limit=10)` | Hasta 25 eventos de prioridad 0–4 del arranque actual o anterior (`previous`). Solo categorías, horas, prioridades y origen permitido. Una muestra anterior al arranque o de más de cinco minutos queda como `stale` |
 | `minecraft_readiness()` | Lectura con `read:server`. Resume Paper, ocupación, TPS, eventos clasificados, SMART, copia local presente y evidencia de ensayo de la generación externa más reciente. Señala copia local de más de siete días o verificación externa de más de 36 h. Descarta observaciones de presencia de más de una hora |
@@ -113,6 +113,8 @@ Para paginar conserva proyecto, filtros y chat. Envía el valor de `next_cursor`
 | `codex_task_status(task_id)` | Fase, tiempos Unix, modelo solicitado y efectivo cuando se conoce, respuesta acotada y tokens del hilo si hay evento. |
 | `codex_task_changes(task_id)` | Evidencia parcial de archivos, diff, estado y código de salida de comandos y resumen. Las ediciones de shell pueden no producir diff. |
 | `codex_task_cancel(task_id)` | Cancela una vista previa o solicita interrumpir el turno correspondiente. Consulta de nuevo hasta obtener estado final. |
+
+Si la respuesta supera el límite del canal, `codex_task_status` recorta el texto e indica `answer_truncated=true`. En `codex_task_changes`, `changes_truncated=true` indica un recorte adicional del diff, la lista de archivos o el resumen. Tras una desconexión, el estado final confirmado se conserva aunque falle la lectura de mensajes. En ese caso busca `recovery_items_unavailable` en `reason` si no había otro motivo registrado.
 
 Con acceso al host, revisa primero `awaiting_console` en una terminal de confianza mediante `sudo dsm-admin approve-codex ID`. Para los otros modos, el primer estado es `awaiting_confirmation`. Presenta destino, modo, modelo y esfuerzo. Pregunta siempre y espera la respuesta en otro turno. Repite los mismos argumentos con `confirmation_id=task_id`. Si cambia la elección, prepara una nueva vista previa. El ID está ligado al propietario, la petición, los ajustes resueltos y el destino. Vence a los cinco minutos o al vencer el token inicial. La autorización local es de un solo uso. Consulta el estado antes de reintentar. Si se corta la conexión, recupera el ID antes de volver a enviar.
 
