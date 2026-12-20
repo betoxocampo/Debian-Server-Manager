@@ -14,3 +14,14 @@ Ejecuta desde la raíz con el entorno de pruebas aislado.
 ```
 
 Actualiza [catálogo](docs/TOOLS.md), [inventario](docs/INVENTORY.md), [pruebas](docs/TEST_REPORT.md) y la [guía en inglés](docs/en/README.md) cuando cambie el comportamiento.
+
+## Git y Codex
+
+1. Lee [el flujo de trabajo](CONTRIBUTING.md). Comprueba `git status -sb`, el destino de `origin` sin mostrar credenciales, `git worktree list` y `git fetch origin`. Reutiliza la rama de la tarea o crea `codex/<tarea>` desde `origin/main`. Si hay cambios ajenos o trabajo simultáneo usa un worktree hermano y un entorno propio.
+2. Trabaja solo sobre el alcance pedido. Evita cambiar de rama con trabajo pendiente o guardar cambios de terceros en stash. Revisa archivos nuevos y metadatos de autor. Prepara rutas concretas y ejecuta pruebas, `git diff --cached --check` y `python3 .github/check_public.py` antes del commit. Detente ante datos privados.
+3. Para tareas de implementación gestiona rama, commits, push normal a la rama y PR hacia `main`, salvo petición de trabajo local. Revisa contra `origin/main`. Incluye pruebas, riesgos y reversión en el PR. Verifica CI y Code Review para el último SHA. Evita duplicar revisiones automáticas. Informa de controles pendientes.
+4. Espera la aprobación del usuario para fusionar. Nunca escribas directamente en `main`. Solicita autorización específica antes de eliminar trabajo, reescribir historial, modificar producción o desplegar. Una fusión no es un despliegue.
+
+## Review guidelines
+
+Prioriza fallos de autorización del broker, acceso cruzado entre servicios, divulgación de datos en logs o CI y pérdida de recuperabilidad. Revisa también permisos de workflows y pruebas de regresión. Describe el impacto y la línea afectada sin reproducir secretos.

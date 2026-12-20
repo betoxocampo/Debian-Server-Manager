@@ -12,6 +12,7 @@
 | `deploy/` | Lanzadores, unidades y componentes opcionales. Solo los nombres seleccionados por `lifecycle.host.render` se aplican al servidor |
 | `config/` en la raíz | Ejemplos públicos sin credenciales |
 | `tests/` | Pruebas de regresión, protocolo y transacciones. Los pilotos de laboratorio son optativos |
+| `.github/` y `CONTRIBUTING.md` | Control del índice, pruebas en GitHub y revisión de cambios. Quedan fuera de la actualización del servidor |
 
 El ZIP de desarrollo y las actualizaciones cumplen funciones distintas. El actualizador solo admite módulos Python del gestor, la licencia, el bloqueo de dependencias, el ejemplo principal, los dos lanzadores, el punto de entrada y las plantillas de unidades gestionadas. Los trabajadores externos, reglas de ingreso y adaptadores de transporte quedan fuera de la actualización.
 
