@@ -1,10 +1,10 @@
 # Debian Server Manager
 
-DSM exposes Debian telemetry and scoped operations through MCP. Start locally and enable Paper, No-IP, Tailscale, external backup reporting, Codex or a protected tunnel individually. Version 0.12.1 requires Debian 13 amd64 with systemd and Python 3.13.
+DSM exposes Debian telemetry and scoped operations through MCP. Start locally and enable Paper, No-IP, Tailscale, external backup reporting, Codex or a protected tunnel individually. Version 0.12.2 requires Debian 13 amd64 with systemd and Python 3.13.
 
 ## Try it on a clean test machine
 
-One upgrade from 0.11.0 was verified on Debian 13. A clean installation, a signed DSM release upgrade and recovery after power loss still need testing in a disposable VM. The [test report](../TEST_REPORT.md) distinguishes local checks from end-to-end verification.
+The 0.11.0 to 0.12.1 migration was verified on Debian 13. The upgrade to 0.12.2 and rollback were exercised with simulated services, transport and signature verification. A clean installation, a signed DSM release upgrade and recovery after power loss still need testing in a disposable VM. The [test report](../TEST_REPORT.md) distinguishes local checks from end-to-end verification.
 
 Verify the local source and its origin before granting root access. Protect the checkout from other writers. The bootstrap trusts the local tree. Allow at least 512 MiB free in `/opt` for the initial check and reserve more space for releases and data.
 
@@ -27,6 +27,12 @@ Pin the publishing certificate independently in `/etc/debian-server-manager/trus
 Use `sudo dsm recover` for a pending activation and `sudo dsm rollback` for the previous release or settings. Back up external credentials, databases, services and worlds separately. `sudo dsm backup` only snapshots managed files. For legacy 0.11.0, test a verified restore first, review `sudo ./install.sh --adopt --dry-run` and obtain explicit approval for any production change.
 
 [Architecture and examples](../../README.md) · [Operations](../OPERATIONS.md) · [Permissions](../OPERATIONS.md#permisos-y-acceso-remoto) · [Tests](../TEST_REPORT.md) · [Migration](../MIGRATION.md) · [MIT](../../LICENSE)
+
+## Diagnostics and recovery
+
+Run `sudo dsm status` to check the configured Minecraft unit. Without permission to read the configuration, its detection result is `null`. For a private Paper directory, host telemetry can provide up to 50 classified events for 180 seconds. The default provisioner stores the sound registry in the readable JAR outside that directory.
+
+In `sudo dsm doctor`, `updates_configured` requires both a repository and a nonempty local keyring with safe ownership and permissions. Use `sudo dsm update --check` to verify a signed manifest. After an interrupted first installation, follow the rescue command printed by the installer if the launcher is missing.
 
 ## Operational limits
 

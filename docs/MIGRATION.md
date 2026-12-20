@@ -1,6 +1,8 @@
 # Adopción de DSM 0.11.0 y recuperación
 
-Esta guía cubre la migración de DSM 0.11.0 a 0.12.1 en instalaciones clásicas situadas en `/opt/debian-server-manager`. Antes de intervenir en un servidor en uso, ensaya el procedimiento y verifica que puedes restaurar una copia íntegra.
+Esta guía cubre la migración de DSM 0.11.0 a 0.12.2 en instalaciones clásicas situadas en `/opt/debian-server-manager`. Antes de intervenir en un servidor en uso, ensaya el procedimiento y verifica que puedes restaurar una copia íntegra.
+
+Si ya tienes 0.12.1, utiliza la [actualización firmada](OPERATIONS.md#distribución-y-actualización) cuando esté disponible. La primera actualización se ejecuta con el gestor de la versión instalada. Las mejoras de recuperación de 0.12.2 se aplican a partir de su activación.
 
 La versión experimental 0.12.0 utilizaba otro inventario y otras instantáneas. Si lo probaste, utiliza una réplica de laboratorio limpia antes de continuar.
 
@@ -64,4 +66,4 @@ El gestor verifica el inventario y las sumas de la instantánea. Si la versión 
 | Falta el lanzador o falla el enlace activo | Si existe el intérprete de rescate verificado, usa `sudo /usr/bin/python3 -I -B /opt/debian-server-manager/rescue/dsm.py recover`. Si la transacción ya terminó, usa `rollback` en lugar de `recover`. |
 | Copia dañada, esquema inesperado o recuperación incompleta | No elimines el registro pendiente. Desde la consola de rescate, restaura solo los archivos afectados desde la copia íntegra ensayada, conserva metadatos, ejecuta `sudo systemctl daemon-reload` y recupera las unidades de DSM según el inventario. |
 
-Si vuelves a 0.11.0 puede desaparecer `dsm`. Comprueba `systemctl status debian-mcp.socket debian-mcp.service`, el MCP anterior y cada integración desde la segunda sesión. Si la reversión afecta solo a una configuración de 0.12.1, revisa `sudo dsm doctor`. Ninguno de estos comandos recupera cambios hechos dentro de servicios externos por operaciones administrativas independientes.
+Si vuelves a 0.11.0 puede desaparecer `dsm`. Comprueba `systemctl status debian-mcp.socket debian-mcp.service`, el MCP anterior y cada integración desde la segunda sesión. Si vuelves a una versión gestionada o a una configuración anterior, revisa `sudo dsm doctor`. Ninguno de estos comandos recupera cambios hechos dentro de servicios externos por operaciones administrativas independientes.

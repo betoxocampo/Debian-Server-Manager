@@ -1,6 +1,6 @@
 # Herramientas MCP
 
-La versión 0.12.1 admite hasta 55 herramientas con todas las integraciones activas y administración OAuth. El modo limitado expone `server_info` y `openai_tunnel_status`. El modo privado y OAuth de lectura ofrecen hasta 29 consultas. Revisa `server_info.tools` en cada instalación. El estado del túnel puede ser `disabled`. Los resultados estructurados se devuelven en `structuredContent`.
+La versión 0.12.2 admite hasta 55 herramientas con todas las integraciones activas y administración OAuth. El modo limitado expone `server_info` y `openai_tunnel_status`. El modo privado y OAuth de lectura ofrecen hasta 29 consultas. Revisa `server_info.tools` en cada instalación. El estado del túnel puede ser `disabled`. Los resultados estructurados se devuelven en `structuredContent`.
 
 ## Monitorización
 
@@ -20,7 +20,7 @@ La versión 0.12.1 admite hasta 55 herramientas con todas las integraciones acti
 | `debian_timers` | Temporizadores y próxima activación de systemd |
 | `debian_updates` | Actualizaciones simuladas por APT y fecha de los índices |
 | `minecraft_server` | Versión de Paper, disponibilidad Java, jugadores, TPS, MSPT, CPU y RSS |
-| `minecraft_events(lines)` | Eventos clasificados del registro de Paper |
+| `minecraft_events(lines)` | Eventos clasificados del registro de Paper. Si el acceso directo está restringido, utiliza la última muestra de telemetría del host (hasta 50 eventos, vigencia de 180 segundos) |
 | `minecraft_backups` | Fichas del catálogo de respaldos |
 | `minecraft_verify_backup(name)` | Resultado y fecha de la última verificación local |
 | `noip_status` | DUC, versión, IP pública, DNS, sincronización y última actualización exitosa observada |
@@ -155,6 +155,8 @@ Los conteos de sesiones y tareas activas de Codex se devuelven como desconocidos
 En modo OAuth, cada llamada aceptada a `server_info` registra en el journal la expiración del token de acceso y los nombres de los scopes reconocidos. El registro permite correlacionar la llamada con un intercambio de Auth0.
 
 ## Audio de Minecraft
+
+En instalaciones creadas con el asistente, DSM puede consultar `/opt/minecraft/paper.jar` cuando la carpeta del servidor es privada. En rutas personalizadas se consulta el JAR de esa instalación. Conserva los permisos privados de los mundos y de las credenciales.
 
 Busca con `minecraft_list_sounds(query="cave", prefix="ambient.")`. Los dos filtros se combinan e ignoran mayúsculas. El resultado incluye versión, total de coincidencias, IDs ordenados y `next_offset`. Pasa ese valor como `offset` hasta recibir null. El límite predeterminado es 10 y admite de 1 a 50. El prefijo del ID es independiente del canal de mezcla.
 

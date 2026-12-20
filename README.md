@@ -4,7 +4,7 @@ Consulta la salud de tu servidor Debian, revisa incidencias y administra servici
 
 [English](docs/en/README.md) · [Instalación y operación](docs/OPERATIONS.md) · [Catálogo MCP](docs/TOOLS.md) · [Permisos](docs/OPERATIONS.md#permisos-y-acceso-remoto) · [Migración](docs/MIGRATION.md)
 
-**Versión 0.12.1 · Debian 13 amd64 · Python 3.13 · [MIT](LICENSE)**
+**Versión 0.12.2 · Debian 13 amd64 · Python 3.13 · [MIT](LICENSE)**
 
 ## Cómo funciona
 
@@ -42,7 +42,7 @@ sudo dsm status
 
 El modo inicial `limited` solo ofrece identificación y estado del túnel. Para habilitar más consultas, sigue los [pasos de configuración](docs/OPERATIONS.md#configuración-duradera) y elige `private` para clientes locales de confianza u `oauth` para acceso autenticado. Consulta el [ejemplo TOML](config/config.example.toml) para ver las opciones.
 
-Se verificó una migración desde 0.11.0. Quedan por validar en otro equipo la instalación limpia, la actualización mediante una publicación firmada de DSM y la recuperación tras un corte de energía. Consulta el [alcance de las pruebas](docs/TEST_REPORT.md).
+Se verificó la migración de 0.11.0 a 0.12.1 en Debian y se ensayó la actualización a 0.12.2 en un entorno aislado. Quedan por validar en otro equipo la instalación limpia, la actualización mediante una publicación firmada de DSM y la recuperación tras un corte de energía. Consulta el [alcance de las pruebas](docs/TEST_REPORT.md).
 
 ## Qué puedes pedir
 

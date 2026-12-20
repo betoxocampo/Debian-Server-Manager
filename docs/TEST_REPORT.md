@@ -1,8 +1,8 @@
-# Pruebas de Debian Server Manager 0.12.1
+# Pruebas de Debian Server Manager 0.12.2
 
 | Comprobación | Resultado |
 | --- | --- |
-| Suite de regresión en Debian 13 amd64 | 160 pruebas superadas de instalación simulada, protocolo, permisos, integraciones y material público |
+| Suite de regresión en Debian 13 amd64 | 168 pruebas superadas de instalación simulada, protocolo, permisos, integraciones y material público |
 | Firma OpenPGP con el verificador de DSM y sqv | Aceptó metadatos públicos de Debian 13 y rechazó una copia modificada |
 | Python 3.13 y MCP 2.3.0 en Debian 13 amd64 | Construcción del servidor y pruebas de protocolo satisfactorias |
 | Instalación temporal de las 29 dependencias fijadas por SHA-256 | `pip check` satisfactorio |
@@ -14,6 +14,12 @@ Las pruebas se ejecutaron sin privilegios, con restricciones de lectura, escritu
 
 Las pruebas de ciclo de vida usan un árbol de archivos y transacciones reales en un directorio temporal. El host, las cuentas y la activación de servicios se simulan. Comprueban repetición de instalación, preservación de contenido y permisos, adopción, reversión, configuración incompleta, contención, archivos alterados, recuperación de una transacción pendiente, entradas de tar rechazadas, manifiesto y rechazo de firma simulado, selección de integraciones y aprobación local vinculada. La revisión por patrones de material público no garantiza ausencia de cualquier secreto.
 
+## Cambios comprobados en 0.12.2
+
+Ocho pruebas nuevas cubren interrupciones antes de publicar la marca de preparación, conservación de directorios desconocidos, recuperación sin lanzador, detección de una unidad de Paper personalizada, requisitos del llavero y lectura de eventos y sonidos con permisos restringidos. Los registros de prueba incluyen enlaces, una tubería y datos caducados.
+
+Además se comprobó la lectura de eventos clasificados y sonidos con dos identidades sin privilegios y un directorio sintético de Paper con modo 0750. Se ensayó el paso de 0.12.1 a 0.12.2 y la reversión con los archivos de ambas versiones y configuración local intacta. Se simularon los servicios, la descarga y la verificación de firma.
+
 ## Actualizaciones y recuperación
 
 Se ensayó el recorrido de la interfaz de actualización desde la consulta hasta la reversión, con el host, el transporte y la firma simulados. Se verificaron las unidades generadas desde un archivo temporal de actualización ya extraído. Una prueba independiente utilizó la firma separada de los metadatos públicos Release de Debian trixie y su llavero público. Esta última ejercitó la llamada real a sqv y no constituye una publicación firmada de DSM.
@@ -22,7 +28,7 @@ Los casos nuevos cubren daños en el inventario y la versión anterior, un inté
 
 ## Adopción de una instalación existente
 
-En un servidor Debian 13 amd64 se adoptó una instalación 0.11.0 tras verificar respaldos y ensayar la reversión con servicios simulados. Se comprobó que el instalador aplaza la activación cuando la telemetría está ocupada. Se comprobaron las unidades activas, los temporizadores, la renovación de los informes, la integridad de las bases de datos y la conservación de los archivos protegidos. Se verificaron las instantáneas de ambas instalaciones sin revertir el servidor.
+En un servidor Debian 13 amd64 se adoptó una instalación 0.11.0 con DSM 0.12.1 tras verificar respaldos y ensayar la reversión con servicios simulados. Se comprobó que el instalador aplaza la activación cuando la telemetría está ocupada. Se comprobaron las unidades activas, los temporizadores, la renovación de los informes, la integridad de las bases de datos y la conservación de los archivos protegidos. Se verificaron las instantáneas de ambas instalaciones sin revertir el servidor.
 
 El catálogo se verificó localmente con la cuenta de servicio. El número de herramientas varía según la configuración. La sonda local comprobó el rechazo del acceso anónimo bajo OAuth. Queda pendiente la prueba autenticada desde el cliente a través del túnel.
 

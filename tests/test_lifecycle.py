@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from debian_manager.config.settings import Codex, Settings, parse, load, read_config
-from debian_manager.lifecycle import cli, releases
+from debian_manager.lifecycle import cli, host, manager, releases
 from debian_manager.lifecycle.files import Layout, record, write
 from debian_manager.lifecycle.host import Host, render
 from debian_manager.lifecycle.manager import Manager
@@ -55,6 +55,90 @@ class LifecycleTests(unittest.TestCase):
         self.assertFalse((self.layout.units / "dsm-codex.socket").exists())
         self.assertFalse((self.layout.units / "dsm-admin-broker.socket").exists())
         self.assertFalse((self.root / "opt/minecraft").exists())
+
+    def test_interruption_before_stage_marker_does_not_block_retry(self):
+        self.apply()
+        self.version(self.v2)
+
+        def interrupted(path, *args, **kwargs):
+            if path.name == ".dsm-stage":
+                raise SystemExit
+            write(path, *args, **kwargs)
+
+        with patch.object(manager, "write", interrupted), self.assertRaises(SystemExit):
+            self.apply()
+        self.assertFalse((self.layout.releases / self.v2).exists())
+        self.assertEqual(self.manager.check()["version"], self.v1)
+        self.assertEqual(self.apply(), "activated " + self.v2)
+
+    def test_unmarked_version_is_never_replaced(self):
+        self.apply()
+        self.version(self.v2)
+        other = self.layout.releases / self.v2
+        other.mkdir()
+        (other / "note").write_text("keep")
+        with self.assertRaisesRegex(ValueError, "release already exists"):
+            self.apply()
+        self.assertEqual((other / "note").read_text(), "keep")
+
+    def test_interrupted_first_install_points_to_existing_rescue(self):
+        self.host.deactivate.side_effect = SystemExit
+        with patch.object(self.manager, "recover"), self.assertRaises(SystemExit):
+            self.apply()
+        self.assertFalse(self.layout.target("dsm").exists())
+        rescue = self.layout.base / "rescue/dsm.py"
+        self.assertTrue(rescue.is_file())
+        with self.assertRaises(ValueError) as error:
+            self.apply()
+        self.assertIn(f"/usr/bin/python3 -I -B {rescue} recover", str(error.exception))
+        self.manager.recover()
+        self.host.deactivate.side_effect = None
+        self.assertEqual(self.apply(), "activated " + self.v1)
+
+    def test_doctor_requires_key_and_uses_configured_unit(self):
+        self.cfg = replace(self.cfg, updates=replace(self.cfg.updates, repository="fixture/project"),
+                           minecraft=replace(self.cfg.minecraft, enabled=True, service="paper-demo.service"))
+        self.raw = self.cfg.dump().encode()
+        self.apply()
+        key = self.layout.etc / "trust/release.pgp"
+
+        def unit(verb, name, *args, **kwargs):
+            return Mock(stdout="loaded" if name == "paper-demo.service" else "not-found")
+
+        with (patch.object(cli, "Layout", return_value=self.layout),
+              patch.object(cli, "Host", return_value=self.host),
+              patch.object(cli, "os") as system,
+              patch.object(cli, "load", return_value=self.cfg),
+              patch.object(cli, "read_config", return_value=(self.cfg, self.raw)),
+              patch.object(host, "systemctl", side_effect=unit)):
+            system.geteuid.return_value = 0
+            def execute(*args):
+                return cli.execute(cli.parser().parse_args(args))
+
+            for result in (execute("doctor"), execute("status"),
+                           execute("configure", "--config", "fixture", "--dry-run")):
+                self.assertTrue(result["detected"]["minecraft"])
+            report = execute("doctor")
+            self.assertEqual(report["update_keyring"], "missing")
+            self.assertTrue(report["update_repository_configured"])
+            self.assertFalse(report["updates_configured"])
+            key.touch()
+            self.assertFalse(execute("doctor")["updates_configured"])
+            with patch.object(cli, "keyring_status", return_value="present"):
+                self.assertTrue(execute("doctor")["updates_configured"])
+            with patch.object(cli, "load", side_effect=PermissionError):
+                self.assertIsNone(execute("status")["detected"]["minecraft"])
+
+    def test_keyring_permissions_gate_both_diagnosis_and_verification(self):
+        from types import SimpleNamespace
+        key = Mock()
+        key.lstat.return_value = SimpleNamespace(st_mode=0o100600, st_uid=0, st_size=32)
+        self.assertEqual(releases.keyring_status(key), "present")
+        for mode, owner, size in ((0o100600, 0, 0), (0o100600, 5, 32), (0o100620, 0, 32), (0o120777, 0, 32)):
+            key.lstat.return_value = SimpleNamespace(st_mode=mode, st_uid=owner, st_size=size)
+            self.assertEqual(releases.keyring_status(key), "unsafe_or_empty")
+            with self.assertRaisesRegex(ValueError, "keyring"):
+                releases.verify(self.root, key)
 
     def test_update_preserves_external_files_and_rolls_back(self):
         self.raw += b"\n# local comment\n"

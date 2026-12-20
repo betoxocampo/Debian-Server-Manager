@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.12.2
+
+- El gestor escribe la marca de preparación antes de asignar el nombre de la versión al directorio. Si el proceso se interrumpe en ese paso, se puede reintentar sin sobrescribir directorios desconocidos.
+- Si la instalación se interrumpe antes de crear el lanzador, el mensaje de recuperación indica cómo ejecutar la copia de rescate.
+- `dsm doctor` distingue entre repositorio configurado y llavero disponible. Tanto el diagnóstico como el estado y la vista previa reconocen el nombre configurado de la unidad de Minecraft.
+- El catálogo de sonidos y los eventos clasificados de Paper funcionan con el directorio privado del asistente y la telemetría del host. La cuenta MCP conserva sus permisos actuales.
+
 ## 0.12.1
 
 ### Instalación y actualización

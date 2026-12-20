@@ -76,9 +76,15 @@ class Manager:
                 verify_file(directory / name, checksum)
         return state
 
-    def check(self):
+    def require_idle_transaction(self):
         if self.fs.pending.exists():
-            raise ValueError("interrupted transaction: use dsm recover")
+            command = "sudo dsm recover"
+            if not os.access(self.fs.target("dsm"), os.X_OK):
+                command = f"sudo /usr/bin/python3 -I -B {self.fs.base}/rescue/dsm.py recover"
+            raise ValueError(f"interrupted transaction: use {command}")
+
+    def check(self):
+        self.require_idle_transaction()
         old = self.fs.active()
         if old:
             number(old["version"])
@@ -114,8 +120,13 @@ class Manager:
             target.rename(saved / version)
             sync(saved)
             sync(self.fs.releases)
-        target.mkdir(mode=0o755)
-        write(target / ".dsm-stage", b"preparing")
+        # Publish only marked directories. Build the venv at its final path so
+        # generated scripts never point at the temporary directory.
+        staging = Path(tempfile.mkdtemp(dir=self.fs.releases, prefix=".preparing-"))
+        staging.chmod(0o755)
+        write(staging / ".dsm-stage", b"preparing")
+        staging.rename(target)
+        sync(self.fs.releases)
         for name in files(source):
             src = source / name
             dst = target / name

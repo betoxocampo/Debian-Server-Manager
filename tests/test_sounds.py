@@ -26,6 +26,23 @@ def paper(path, version, names):
 
 
 class AudioTests(unittest.TestCase):
+    def test_private_provisioned_server_uses_public_jar_only_at_default_location(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            server = Path(tmp) / "server"
+            jar = server / "paper.jar"
+            paper(Path(tmp) / "paper.jar", "26.3", ["ambient.cave"])
+            original = Path.stat
+
+            def restricted(path, *args, **kwargs):
+                if path == jar:
+                    raise PermissionError
+                return original(path, *args, **kwargs)
+
+            with patch.object(sounds, "PAPER", jar), patch.object(Path, "stat", restricted):
+                self.assertEqual(sounds.list_sounds()["status"], "unavailable")
+                with patch.object(sounds, "PROVISIONED_SERVER", server):
+                    self.assertEqual(sounds.list_sounds()["sounds"], ["ambient.cave"])
+
     def test_catalog_filters_and_upgrade(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(
             sounds, "PAPER", Path(directory) / "paper.jar"
