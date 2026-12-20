@@ -1,0 +1,31 @@
+name: CI
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: DSM checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: Check tracked files
+        run: python .github/check_public.py
+      - name: Install locked wheels
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install --only-binary=:all: --no-deps --require-hashes -r requirements.lock
+          .venv/bin/python -m pip check
+      - name: Run regression suite
+        run: .venv/bin/python -m unittest discover -s tests -v

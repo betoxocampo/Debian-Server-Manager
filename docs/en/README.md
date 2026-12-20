@@ -37,3 +37,7 @@ In `sudo dsm doctor`, `updates_configured` requires both a repository and a none
 ## Operational limits
 
 DSM checks the previous release, environment and snapshot metadata before rollback. Failed staging directories are retained for manual review. Administrative changes are blocked during recovery. Local Paper backup and restore refuse to stop the game if players are present or occupancy cannot be verified. The upgrade path from the unpublished 0.12.0 prototype has not been validated. Use a fresh lab environment or the documented 0.11.0 adoption procedure.
+
+## Contributing
+
+Use one branch per task and a separate Git worktree for concurrent chats. Follow the [contribution guide](../../CONTRIBUTING.md) and [isolated test procedure](../TEST_REPORT.md). Run `python3 .github/check_public.py` against the staged files before committing. Review the diff and the latest **DSM checks** and Codex review on the pull request. Merging requires owner approval. Deployment is a separate, explicitly authorized operation using verified backups and a signed release. Revert a squash commit through another pull request.

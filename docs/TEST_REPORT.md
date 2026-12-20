@@ -48,3 +48,7 @@ python3.13 -m venv .venv
 ## Límites
 
 Faltan una instalación limpia en otra máquina, la retirada de unidades reales y la recuperación tras pérdida de alimentación. No hay una publicación de DSM ni una identidad de firma real validada. No se verificaron los asistentes de APT, la instalación de Paper, las autenticaciones externas ni el acceso administrativo de Codex al host en producción. Los pilotos opcionales de `tests/` no forman parte de la suite. No se ha establecido un mínimo fiable de CPU o memoria. El umbral inicial de 512 MiB libres en `/opt` es una comprobación preventiva. Las generaciones y los datos de servicios requieren espacio adicional.
+
+## Validación de cambios
+
+La [CI](../.github/workflows/ci.yml) ejecuta la suite en Ubuntu con Python 3.13 y los paquetes fijados. La prueba de versión sin marcador crea el directorio simulado con modo 0700 para ejercitar el rechazo por falta de marcador incluso con umask 0002. La comprobación del índice Git se ejecuta por separado antes de publicar. Consulta el [flujo de revisión](../CONTRIBUTING.md). Una ejecución en GitHub no acredita la instalación en Debian.
