@@ -78,6 +78,21 @@ class DistributionTests(unittest.TestCase):
 
 
 class InstalledCatalogTests(unittest.IsolatedAsyncioTestCase):
+    async def test_history_is_optional_in_installed_oauth_catalog(self):
+        identity = OAuthConfig("https://fixture.us.auth0.com/", "https://api.openai.com/v1/mcp/tunnel_fixture123",
+                               "auth0|fixture123", "fixture12345")
+        cfg = Settings()
+        history = {"codex_chat_list", "codex_chat_read"}
+        for allowed in (False, True):
+            policy = replace(cfg.codex, enabled=True, allow_chat_history=allowed)
+            with self.subTest(allowed=allowed), patch.object(server, "INSTALLED", True), patch.object(
+                    server, "SETTINGS", replace(cfg, codex=policy)):
+                runtime = server.create_server("oauth", identity, admin_enabled=True)
+                names = {tool.name for tool in await runtime.list_tools()}
+                self.assertEqual(names & history, history if allowed else set())
+                self.assertIn("codex_task_continue", names)
+                self.assertNotIn("codex_project_create", names)
+
     async def test_restricted_and_full_catalog(self):
         identity = OAuthConfig("https://fixture.us.auth0.com/", "https://api.openai.com/v1/mcp/tunnel_fixture123",
                                "auth0|fixture123", "fixture12345")

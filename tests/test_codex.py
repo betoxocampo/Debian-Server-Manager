@@ -4,6 +4,7 @@ import tempfile
 import time
 import unittest
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -182,6 +183,43 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(Refused):
                 await self.call("project_create", {"project": "new"})
         self.assertFalse((self.root / "new").exists())
+
+    async def test_history_read_by_id_through_worker(self):
+        c = client.Client(None)
+        row = dict(id=CHAT, cwd=str(self.root / "demo"), source="vscode", updatedAt=9, status={"type": "idle"})
+        c.rpc = AsyncMock(side_effect=[
+            {"data": [row]},
+            {"data": [{"item": {"type": "agentMessage", "phase": "final_answer", "text": "fixture"}}]},
+        ])
+        with patch.object(self.fake, "history", c.history, create=True):
+            result = await self.call("chat_read", dict(project="demo", chat_id=CHAT))
+        lookup, read = c.rpc.await_args_list
+        self.assertEqual(lookup.args, ("thread/list",))
+        self.assertEqual(lookup.kwargs["includedThreadIds"], [CHAT])
+        self.assertEqual(lookup.kwargs["cwd"], [row["cwd"]])
+        self.assertTrue(lookup.kwargs["currentAccountOnly"])
+        self.assertEqual(read.args, ("thread/items/list",))
+        self.assertEqual(read.kwargs["threadId"], CHAT)
+        self.assertEqual(result["messages"][0]["text"], "fixture")
+
+    async def test_history_disabled_blocks_browsing_and_forks_but_not_owned_tasks(self):
+        policy = replace(jobs.SETTINGS.codex, allow_chat_history=False)
+        with patch.object(jobs, "SETTINGS", replace(jobs.SETTINGS, codex=policy)):
+            with patch.object(client, "connect") as connect:
+                for action, args in (("chat_list", dict(project="demo")),
+                                     ("chat_read", dict(project="demo", chat_id=CHAT)),
+                                     ("start", dict(START, chat_id=CHAT))):
+                    with self.subTest(action=action), self.assertRaisesRegex(Refused, "chat_history_disabled"):
+                        await self.call(action, args)
+                connect.assert_not_called()
+            key = await self.start()
+            await self.finish()
+            follow = dict(task_id=key, prompt="Continúa")
+            with self.assertRaisesRegex(Refused, "not_found"):
+                await self.call("continue", follow, "b"*64)
+            plan = await self.call("continue", follow)
+            self.assertEqual((plan["kind"], plan["status"]), ("resume", "awaiting_confirmation"))
+            self.assertEqual(plan["mode"], "read_only")
 
     async def test_history_check_membership_on_every_page(self):
         c = client.Client(None)
