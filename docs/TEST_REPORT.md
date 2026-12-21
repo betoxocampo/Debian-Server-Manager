@@ -14,7 +14,7 @@ Las pruebas se ejecutaron sin privilegios, con restricciones de lectura, escritu
 
 Las pruebas de ciclo de vida usan un árbol de archivos y transacciones reales en un directorio temporal. El host, las cuentas y la activación de servicios se simulan. Comprueban repetición de instalación, preservación de contenido y permisos, adopción, reversión, configuración incompleta, contención, archivos alterados, recuperación de una transacción pendiente, entradas de tar rechazadas, manifiesto y rechazo de firma simulado, selección de integraciones y aprobación local vinculada. La revisión por patrones de material público no garantiza ausencia de cualquier secreto.
 
-## Regresiones posteriores a 0.12.2
+## Regresiones incorporadas en la publicación 0.12.2
 
 Tres pruebas adicionales cubren la consulta de salud con monitores opcionales desactivados, la recuperación de un turno finalizado cuando falla la lectura de mensajes y el tamaño de las respuestas de estado y cambios con texto Unicode. Usan datos sintéticos y no requieren una cuenta de Codex.
 
@@ -34,7 +34,7 @@ Los casos nuevos cubren daños en el inventario y la versión anterior, un inté
 
 En un servidor Debian 13 amd64 se adoptó una instalación 0.11.0 con DSM 0.12.1 tras verificar respaldos y ensayar la reversión con servicios simulados. Se comprobó que el instalador aplaza la activación cuando la telemetría está ocupada. Se comprobaron las unidades activas, los temporizadores, la renovación de los informes, la integridad de las bases de datos y la conservación de los archivos protegidos. Se verificaron las instantáneas de ambas instalaciones sin revertir el servidor.
 
-El catálogo se verificó localmente con la cuenta de servicio. El número de herramientas varía según la configuración. La sonda local comprobó el rechazo del acceso anónimo bajo OAuth. Queda pendiente la prueba autenticada desde el cliente a través del túnel.
+El catálogo se verificó localmente con la cuenta de servicio. El número de herramientas varía según la configuración. La sonda local comprobó el rechazo del acceso anónimo bajo OAuth. En una verificación de solo lectura del 21 de diciembre de 2026, un cliente autenticado por OAuth consultó el servicio a través del túnel. El servicio respondió como DSM 0.12.2 y permitió leer un hilo real autorizado de Codex. La continuación de encargos se verificó únicamente con datos sintéticos, no con un hilo real.
 
 ## Repetir en una máquina de laboratorio
 
@@ -51,8 +51,10 @@ python3.13 -m venv .venv
 
 ## Límites
 
-Faltan una instalación limpia en otra máquina, la retirada de unidades reales y la recuperación tras pérdida de alimentación. No hay una publicación de DSM ni una identidad de firma real validada. No se verificaron los asistentes de APT, la instalación de Paper, las autenticaciones externas ni el acceso administrativo de Codex al host en producción. Los pilotos opcionales de `tests/` no forman parte de la suite. No se ha establecido un mínimo fiable de CPU o memoria. El umbral inicial de 512 MiB libres en `/opt` es una comprobación preventiva. Las generaciones y los datos de servicios requieren espacio adicional.
+Faltan una instalación limpia en otra máquina, la retirada de unidades reales y la recuperación tras pérdida de alimentación. Se publicó [DSM v0.12.2](https://github.com/betoxocampo/Debian-Server-Manager/releases/tag/v0.12.2), con código fuente, manifiesto y firma separada. La etiqueta de la publicación (`9cdacc4`) y el commit de `main` auditado (`c5c4378`) tienen el mismo árbol de archivos, pero son commits distintos. Esta revisión no verificó la identidad de firma por un canal independiente ni vinculó el proceso instalado a un commit exacto. La consulta OAuth por túnel no valida todas las autenticaciones externas ni permisos administrativos de Codex en producción. Tampoco se verificaron los asistentes de APT ni la instalación de Paper en producción. Los pilotos opcionales de `tests/` no forman parte de la suite. No se ha establecido un mínimo fiable de CPU o memoria. El umbral inicial de 512 MiB libres en `/opt` es una comprobación preventiva. Las generaciones y los datos de servicios requieren espacio adicional.
 
 ## Validación de cambios
 
 La [CI](../.github/workflows/ci.yml) ejecuta la suite en Ubuntu con Python 3.13 y los paquetes fijados. La prueba de versión sin marcador crea el directorio simulado con modo 0700 para ejercitar el rechazo por falta de marcador incluso con umask 0002. La comprobación del índice Git se ejecuta por separado antes de publicar. Consulta el [flujo de revisión](../CONTRIBUTING.md). Una ejecución en GitHub no acredita la instalación en Debian.
+
+En GitHub Actions, [DSM checks en `main` para `c5c4378`](https://github.com/betoxocampo/Debian-Server-Manager/actions/runs/50637040409) ejecutó 171 pruebas con éxito. La [CI del PR #3](https://github.com/betoxocampo/Debian-Server-Manager/actions/runs/50637781959) ejecutó 174. Las tres pruebas adicionales se incorporaron a `main` en `454ee21`; este cambio sólo agregó pruebas y no forma parte del árbol de la publicación `v0.12.2`.
