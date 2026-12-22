@@ -70,9 +70,16 @@ class ProtocolTests(unittest.IsolatedAsyncioTestCase):
             for name in ("system_disks", "system_processes", "system_network", "system_power",
                          "system_security", "system_storage_health", "minecraft_server", "codex_status",
                          "openai_tunnel_status"):
-                response = await cli.call_tool(name)
+                # collect() allows 30 s for the security inventory on a real CI host.
+                # Keep the normal session timeout for all other calls.
+                response = await cli.call_tool(
+                    name, read_timeout_seconds=35 if name == "system_security" else None,
+                )
                 self.assertFalse(response.is_error, name)
                 self.assertIsInstance(response.structured_content, dict, name)
+                if name == "system_security":
+                    self.assertNotEqual(response.structured_content.get("error"), "collector_failed", name)
+                    self.assertIsInstance(response.structured_content.get("sampled_at"), str, name)
                 if name == "openai_tunnel_status":
                     self.assertEqual(response.structured_content["mode"], "read_only")
 
