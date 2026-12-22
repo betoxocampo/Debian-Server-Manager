@@ -63,4 +63,6 @@ La disponibilidad depende de la instalación y los permisos. Consulta `server_in
 
 Después de [configurar una fuente firmada](docs/OPERATIONS.md), ejecuta `sudo dsm update`. La consulta diaria solo informa. `sudo dsm recover` trata una activación interrumpida y `sudo dsm rollback` recupera la versión o configuración anterior. Las instantáneas de DSM excluyen los mundos y las credenciales de otros servicios.
 
+El [laboratorio de recuperación de Minecraft](tests/labs/minecraft-recovery/README.md) comprueba la coherencia de la evidencia con datos ficticios. No restaura mundos ni autoriza reinicios.
+
 [Arquitectura](docs/INVENTORY.md) · [Cambios y límites](docs/CHANGELOG.md) · [Pruebas](docs/TEST_REPORT.md) · [Recuperación de OneDrive](docs/RECUPERACION-ONEDRIVE.md) · [Licencia MIT](LICENSE)
