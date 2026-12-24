@@ -20,6 +20,7 @@ import tarfile
 import tempfile
 import tomllib
 import zlib
+from collections import Counter
 from contextlib import contextmanager
 from datetime import UTC, datetime, time, timedelta
 from io import BytesIO
@@ -618,6 +619,65 @@ def create_generation(category: str) -> dict:
         return upload_archive(category, path, directory)
 
 
+def extract_isolated(path: Path, category: str, scratch: Path, reserve: int, entry_check=None) -> dict:
+    """Preflight a private v2 archive, then write ordinary files without applying tar metadata."""
+    def require(condition):
+        if not condition:
+            raise BackupError("isolated_extraction_failed")
+
+    budget = min(20 * GIB, shutil.disk_usage(scratch).free - reserve)
+    count = 0
+
+    def preflight(entry):
+        nonlocal budget, count
+        require(not entry.issparse() and len(entry.name) <= 1024 and Path(entry.name).as_posix() == entry.name)
+        if entry_check:
+            entry_check(entry)
+        count += 1
+        budget -= entry.size + 4096
+        require(entry.size >= 0 and count <= 500000 and budget >= 0)
+
+    verify_archive(path, category, entry_check=preflight)
+    regions = Counter()
+    level_worlds = set()
+    overworlds = set()
+    levels = files = size = 0
+    with tempfile.TemporaryDirectory(dir=scratch) as tmp, tarfile.open(path, "r|gz") as archive:
+        for member in archive:
+            count -= 1
+            target = Path(tmp) / member.name
+            require(target.resolve().is_relative_to(Path(tmp)))
+            if member.isdir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            require(member.isfile())
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with archive.extractfile(member) as src, target.open("xb") as dst:
+                shutil.copyfileobj(src, dst)
+            require(target.stat().st_size == member.size)
+            files += 1
+            size += member.size
+            if category != "minecraft":
+                continue
+            parts = Path(member.name).parts
+            if len(parts) == 3 and parts[2] == "level.dat":
+                require(member.size > 0)
+                levels += 1
+                level_worlds.add(parts[1])
+            if target.parent.name == "region" and target.suffix == ".mca":
+                require(member.size > 0)
+                dimension = ("nether" if "DIM-1" in parts or "the_nether" in parts or parts[1].endswith("_nether")
+                             else "end" if "DIM1" in parts or "the_end" in parts or parts[1].endswith("_the_end")
+                             else "custom" if "dimensions" in parts and "overworld" not in parts else "overworld")
+                regions[dimension] += 1
+                if dimension == "overworld" and (len(parts) == 4 or parts[2:-2] == ("dimensions", "minecraft", "overworld")):
+                    overworlds.add(parts[1])
+        require(not count and files)
+        if category == "minecraft":
+            require(level_worlds & overworlds)
+    return dict(files=files, bytes=size, level_dat=levels, regions=dict(regions))
+
+
 def isolated_restore(category: str, generation: str, *, legacy: bool = False) -> dict:
     if category == "recovery":
         raise BackupError("select_archive_category")
@@ -637,9 +697,14 @@ def isolated_restore(category: str, generation: str, *, legacy: bool = False) ->
             stream_remote(category, generation, checksum, sink)
             if sink.getvalue() != f"{archive['sha256']}  {path.name}\n".encode("ascii"):
                 raise BackupError("invalid_checksum_file")
-        markers = verify_archive(path, category, legacy=legacy)
+        if legacy:
+            verify_archive(path, category, legacy=True)
+            return {"status": "integrity_verified", "category": category, "generation": generation,
+                    "format": manifest["format"], "verified_at": time_now()}
+        extracted = extract_isolated(path, category, Path(directory), 5 * GIB)
     return {"status": "isolated_restore_verified", "category": category, "generation": generation,
-            "format": manifest["format"], "verified_at": time_now(), "recovered_files": markers}
+            "format": manifest["format"], "verified_at": time_now(), "recovered_files": extracted["files"],
+            "method": "isolated_extraction", "extracted": extracted}
 
 
 def main() -> None:

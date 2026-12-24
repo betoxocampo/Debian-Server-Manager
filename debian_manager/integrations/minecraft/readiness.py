@@ -91,6 +91,7 @@ def summarize(now, live, events, smart, observed, catalog, external) -> dict:
         generation = None
     evidence = _record(_record(_record(external.get("restoration_evidence")).get("minecraft")).get(generation))
     tested = bool(generation and evidence.get("status") == "isolated_restore_verified"
+                  and evidence.get("method") == "isolated_extraction"
                   and evidence.get("generation") == generation and evidence.get("category") == "minecraft"
                   and _age(now, evidence.get("verified_at")) is not None)
     age_cloud = _age(now, cloud.get("latest_verified_at"))

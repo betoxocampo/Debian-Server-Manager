@@ -43,6 +43,23 @@ class ExternalBackupTests(unittest.TestCase):
         self.assertEqual(call.call_count, 2)
         sleep.assert_called_once_with(2)
 
+    def test_initializer_retests_old_evidence(self):
+        name = manifest(1)["generation"]
+        check = dict(format=initializer.FORMAT, category="minecraft", generation=name,
+                     status="isolated_restore_verified")
+        state = {"restoration_evidence": {"minecraft": {name: check}}}
+        def category(kind):
+            return dict(status="verified", verified_copies=2, verified_generations=[name] if kind == "minecraft" else [])
+        with (patch.object(initializer.os, "geteuid", return_value=0),
+              patch.object(initializer, "category", side_effect=category),
+              patch.object(initializer, "read_state", return_value=state),
+              patch.object(initializer, "run") as run):
+            initializer.main()
+            run.assert_called_once()
+            check["method"] = "isolated_extraction"
+            initializer.main()
+            run.assert_called_once()
+
     def test_remote_manifest_cannot_name_an_unrelated_path(self):
         entry = manifest(1)
         self.assertTrue(backup.valid_manifest("minecraft", entry["generation"], entry))
