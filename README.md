@@ -4,7 +4,7 @@ Consulta la salud de tu servidor Debian, revisa incidencias y administra servici
 
 [English](docs/en/README.md) · [Instalación y operación](docs/OPERATIONS.md) · [Catálogo MCP](docs/TOOLS.md) · [Permisos](docs/OPERATIONS.md#permisos-y-acceso-remoto) · [Migración](docs/MIGRATION.md) · [Contribuir con Codex](CONTRIBUTING.md)
 
-**Versión 0.12.2 · Debian 13 amd64 · Python 3.13 · [MIT](LICENSE)**
+**Versión 0.12.3 (en preparación) · Debian 13 amd64 · Python 3.13 · [MIT](LICENSE)**
 
 ## Cómo funciona
 

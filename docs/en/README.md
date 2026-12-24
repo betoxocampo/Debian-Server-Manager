@@ -1,6 +1,6 @@
 # Debian Server Manager
 
-DSM exposes Debian telemetry and scoped operations through MCP. Start locally and enable Paper, No-IP, Tailscale, external backup reporting, Codex or a protected tunnel individually. Version 0.12.2 requires Debian 13 amd64 with systemd and Python 3.13.
+DSM exposes Debian telemetry and scoped operations through MCP. Start locally and enable Paper, No-IP, Tailscale, external backup reporting, Codex or a protected tunnel individually. The 0.12.3 candidate requires Debian 13 amd64 with systemd and Python 3.13.
 
 ## Try it on a clean test machine
 

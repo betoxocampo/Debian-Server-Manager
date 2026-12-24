@@ -1,6 +1,6 @@
 [project]
 name = "debian-server-manager"
-version = "0.12.2"
+version = "0.12.3"
 description = "Debian observability and scoped administration over MCP"
 requires-python = ">=3.13,<3.14"
 readme = "README.md"

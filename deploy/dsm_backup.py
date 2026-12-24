@@ -75,11 +75,16 @@ def local_settings(path, owner=0):
             raise ValueError("unsafe backup settings")
         values = tomllib.load(stream)
     keys = {"namespace", "legacy_namespace", "timezone", "remote", "minecraft", "backups", "rclone"}
+    values.setdefault("remote_folder", "DSM Backups")
+    keys.add("remote_folder")
     if set(values) != keys or not all(type(v) is str for v in values.values()):
         raise ValueError("review settings for the external worker")
     for name in ("namespace", "legacy_namespace", "remote"):
         if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,79}", values[name]):
             raise ValueError(name)
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}", values["remote_folder"]) or (
+            values["remote_folder"].endswith((" ", "."))):
+        raise ValueError("remote_folder")
     if values["namespace"] == values["legacy_namespace"]:
         raise ValueError("overlapping namespaces")
     if values["rclone"] not in ("/usr/bin/rclone", "/usr/local/bin/rclone"):
@@ -94,9 +99,11 @@ def local_settings(path, owner=0):
 
 
 REMOTE = "onedrive"
+REMOTE_FOLDER = "DSM Backups"
 if Path(__file__).resolve().parent in (Path("/opt/dsm-backup"), Path("/opt/dsm-backup-reader")):
     options = local_settings(Path("/etc/dsm-backup/settings.toml"))
     NAMESPACE, LEGACY_NAMESPACE = options["namespace"], options["legacy_namespace"]
+    REMOTE_FOLDER = options["remote_folder"]
     REMOTE, RCLONE = options["remote"], options["rclone"]
     LOCAL_ZONE = ZoneInfo(options["timezone"])
     MINECRAFT, LEGACY = Path(options["minecraft"]), Path(options["backups"])
@@ -141,7 +148,7 @@ def destination(category: str, generation: str = "", name: str = "", *, legacy: 
     elif category == "access":
         base = f"dsm-recovery:{NAMESPACE}-access"
     else:
-        base = f"{REMOTE}:DSM Backups/{PUBLIC_TARGETS[category]}/{NAMESPACE}"
+        base = f"{REMOTE}:{REMOTE_FOLDER}/{PUBLIC_TARGETS[category]}/{NAMESPACE}"
     return "/".join(item for item in (base, generation, name) if item)
 
 
@@ -685,6 +692,9 @@ def isolated_restore(category: str, generation: str, *, legacy: bool = False) ->
     if not manifest:
         raise BackupError("no_verified_remote_manifest")
     archive = next(item for item in manifest["files"] if item["name"].endswith(".tar.gz"))
+    reserve = 5 * GIB
+    if shutil.disk_usage(WORK).free < archive["size"] + reserve:
+        raise BackupError("insufficient_download_space")
     with tempfile.TemporaryDirectory(dir=WORK) as directory:
         path = Path(directory) / archive["name"]
         with path.open("wb") as target:
@@ -701,7 +711,7 @@ def isolated_restore(category: str, generation: str, *, legacy: bool = False) ->
             verify_archive(path, category, legacy=True)
             return {"status": "integrity_verified", "category": category, "generation": generation,
                     "format": manifest["format"], "verified_at": time_now()}
-        extracted = extract_isolated(path, category, Path(directory), 5 * GIB)
+        extracted = extract_isolated(path, category, Path(directory), reserve)
     return {"status": "isolated_restore_verified", "category": category, "generation": generation,
             "format": manifest["format"], "verified_at": time_now(), "recovered_files": extracted["files"],
             "method": "isolated_extraction", "extracted": extracted}
@@ -757,7 +767,7 @@ def main() -> None:
             state.setdefault("legacy_restoration_checks", state.pop("restoration_checks", {}))
             state["format"] = NAMESPACE
         state["provider"] = "OneDrive Personal"
-        state["layout"] = "DSM Backups"
+        state["layout"] = REMOTE_FOLDER
         state["sampled_at"] = time_now()
         record = state.setdefault("categories", {}).setdefault(category, {})
         now = datetime.now(UTC)

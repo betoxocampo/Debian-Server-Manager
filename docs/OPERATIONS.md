@@ -85,7 +85,7 @@ El trabajador utiliza la cuenta del propietario y delega en su App Server. Compr
 
 ### Capacidad del espejo local de OneDrive
 
-El lector limita a 20 GiB la suma de los tamaños lógicos de todas las generaciones publicadas en las tres categorías, incluidos manifiestos y copias que ya rotaron en OneDrive. El estado del lector queda fuera de la cuota. El contador `published_bytes` solo refleja los datos nuevos transferidos. Se mantienen 5 GiB de reserva de disco.
+El lector limita a 20 GiB la suma de los tamaños lógicos de todas las generaciones publicadas en las tres categorías, incluidos manifiestos y copias que ya rotaron en OneDrive. Los temporales interrumpidos en la raíz también consumen cuota. Un enlace o una estructura desconocida detiene la publicación. Conserva y revisa los restos antes de intervenir. El estado del lector queda fuera de la cuota. El contador `published_bytes` solo refleja los datos nuevos transferidos. Se mantienen 5 GiB de reserva de disco.
 
 Si se supera la cuota o la siguiente generación no cabe, el estado queda en `incomplete`. El lector conserva las generaciones ya publicadas y no inicia esa descarga. Revisa la retención local antes de reintentar. No hay borrado automático.
 
@@ -108,7 +108,7 @@ En `sudo dsm doctor`, `update_repository_configured` indica si hay un repositori
 
 `--check` autentica el manifiesto. `--dry-run` verifica y extrae una versión nueva en almacenamiento temporal, comprueba el host y enumera archivos gestionados. La actualización completa conserva los bytes del TOML y registra la transacción. Se comprueban firma con sqv, compatibilidad, vencimiento, versión, límites, tamaño y SHA-256. El entorno usa ruedas fijadas por hash. La descarga se ejecuta sin privilegios y la instalación de dependencias se realiza sin índice. Revisa el resultado mediante `journalctl -u dsm-update-check.service`.
 
-Después de una reversión, la versión más alta aceptada sigue siendo el límite contra retrocesos. Publica un número superior para distribuir una corrección. Un cambio de esquema incompatible exige primero una versión de transición. DSM 0.12.2 admite el esquema 1. No edites archivos instalados para saltarte los controles.
+Después de una reversión, la versión más alta aceptada sigue siendo el límite contra retrocesos. Publica un número superior para distribuir una corrección. Un cambio de esquema incompatible exige primero una versión de transición. DSM 0.12.3 admite el esquema 1. No edites archivos instalados para saltarte los controles.
 
 Las actualizaciones se excluyen entre sí desde la descarga. Los cambios administrativos se bloquean durante la preparación y activación. Modificar únicamente los ajustes de consulta de versiones no requiere reiniciar el MCP. Una interrupción antes de crear la marca de preparación puede dejar un directorio `.preparing-*` que no bloquea el reintento. Si queda un árbol parcial con marca y nombre de versión, el siguiente intento lo aparta en un subdirectorio con prefijo `.retained-` dentro de `releases`. No se purga de forma automática. Revisa el espacio libre y las referencias de recuperación antes de limpiar versiones.
 
@@ -122,6 +122,6 @@ Las actualizaciones se excluyen entre sí desde la descarga. Los cambios adminis
 
 ## Evidencia de restauración externa
 
-En v2, `restore-test` descarga, comprueba y extrae los archivos en un directorio temporal privado. Limita la extracción a 500 000 entradas y 20 GiB con 5 GiB de reserva. Para Minecraft exige un `level.dat` y una región del mundo principal no vacíos en el mismo mundo. Elimina el temporal incluso si falla. La prueba no arranca Paper ni acredita que el servidor pueda cargar el mundo.
+Antes de descargar el archivo comprimido, `restore-test` exige espacio para el tamaño declarado más 5 GiB tanto en v2 como en el formato anterior. En v2 descarga, comprueba y extrae los archivos en un directorio temporal privado. Limita la extracción a 500 000 entradas y 20 GiB con 5 GiB de reserva. Para Minecraft exige un `level.dat` y una región del mundo principal no vacíos en el mismo mundo. Elimina el temporal incluso si falla. La prueba no arranca Paper ni acredita que el servidor pueda cargar el mundo.
 
 Actualiza conjuntamente el trabajador, el inicializador y el módulo compartido del lector. Repite la prueba para cada generación vigente. El inicializador y el informe de preparación exigen `method=isolated_extraction` para descartar resultados antiguos basados en marcadores. En el formato heredado solo se comprueba la integridad (`integrity_verified`).

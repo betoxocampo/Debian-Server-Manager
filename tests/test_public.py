@@ -62,6 +62,12 @@ class DistributionTests(unittest.TestCase):
             path.write_bytes((ROOT / "config/backup.example.toml").read_bytes())
             path.chmod(0o600)
             self.assertEqual(local_settings(path, os.getuid())["timezone"], "UTC")
+            original = path.read_text()
+            for folder in ("../outside", "other:root", "folder/", "alias."):
+                path.write_text(original.replace("DSM Backups", folder))
+                self.assertRaises(ValueError, local_settings, path, os.getuid())
+            path.write_text(original.replace('remote_folder = "DSM Backups"', ''))
+            self.assertEqual(local_settings(path, os.getuid())["remote_folder"], "DSM Backups")
             path.chmod(0o666)
             self.assertRaises(ValueError, local_settings, path, os.getuid())
 
