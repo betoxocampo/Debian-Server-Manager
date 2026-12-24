@@ -12,6 +12,7 @@ import tempfile
 
 from debian_manager.config.settings import Settings, load, read_config
 from .files import Layout
+from .github import latest_github
 from .host import Host, discover, render
 from .manager import Manager
 from .provision import provision, PACKAGES
@@ -39,6 +40,8 @@ def parser():
     setup.add_argument("--sha256")
     update = sub.add_parser("update")
     choice = update.add_mutually_exclusive_group()
+    choice.add_argument("--automatic", action="store_true")
+    update.add_argument("--github", action="store_true", help="verify the official reviewed main revision")
     choice.add_argument("--check", action="store_true")
     choice.add_argument("--dry-run", action="store_true")
     sub.add_parser("recover").add_argument("--boot", action="store_true")
@@ -86,7 +89,8 @@ def execute(args):
         key = keyring_status(fs.etc / "trust/release.pgp")
         repository = bool(cfg.updates.repository)
         return {"mcp": "ok", "detected": discover(cfg.minecraft.service),
-                "updates_configured": repository and key == "present",
+                "updates_configured": repository and (cfg.updates.github_auto or key == "present"),
+                "github_auto": cfg.updates.github_auto,
                 "update_repository_configured": repository, "update_keyring": key}
     if action == "update":
         initial = manager.check()
@@ -97,8 +101,13 @@ def execute(args):
         with lock, tempfile.TemporaryDirectory(prefix="dsm-release-") as folder:
             directory = Path(folder)
             highest = manager.highest()
-            version = latest(cfg.updates.repository, directory, fs.etc / "trust/release.pgp",
-                             highest, check=args.check)
+            if args.automatic and not cfg.updates.github_auto:
+                raise ValueError("automatic updates disabled")
+            if args.github or cfg.updates.github_auto:
+                version = latest_github(cfg.updates.repository, directory, highest)
+            else:
+                version = latest(cfg.updates.repository, directory, fs.etc / "trust/release.pgp",
+                                 highest, check=args.check)
             if args.check or version == highest:
                 return {"active": fs.active()["version"], "latest": version, "new_release": version != highest}
             source = directory / "source"

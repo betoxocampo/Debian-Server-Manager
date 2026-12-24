@@ -98,7 +98,12 @@ def render(source, config, home=None, uid=None):
               "@MINECRAFT_PATHS@": f"{mc.backups} {mc.directory}" if mc.enabled else ""}
     result = {}
     for name in sorted(units):
-        text = (source / "deploy/systemd" / name).read_text()
+        template = name
+        if config.updates.github_auto and name == "dsm-update-check.service":
+            template = "dsm-github-update.service"
+        text = (source / "deploy/systemd" / template).read_text()
+        if config.updates.github_auto and name == "dsm-update-check.timer":
+            text = text.replace("check without automatic installation", "automatic GitHub update")
         for token, value in values.items():
             text = text.replace(token, value)
         if re.search(r"@[A-Z_]+@", text):

@@ -1,0 +1,7 @@
+[Unit]
+Description=Launch the reviewed DSM update outside the managed units
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemd-run --no-block --collect --unit=dsm-github-apply /usr/local/sbin/dsm update --automatic

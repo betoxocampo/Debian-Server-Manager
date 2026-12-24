@@ -31,7 +31,7 @@ Usa una ruta nueva si ya existe una copia de trabajo. El archivo debe pertenecer
 | `minecraft` | Activa únicamente con servicio y directorios existentes. Revisa directorio de Paper, destino local de copias, puertos y unidad. Evita rutas bajo directorios personales, enlaces simbólicos y montajes compartidos entre partes no confiables. |
 | `codex` | Cuenta, subdirectorio de proyectos y perfil del App Server. El daemon, sesión y Remote Control son externos. Consulta [permisos](#permisos-y-acceso-remoto) antes de activar encargos, escritura, historial o el lector de copias para un proyecto. |
 | `integrations` | Controles independientes para No-IP, Tailscale, túnel, copias externas y suspensión. `noip_hosts` admite hasta diez dominios separados por comas. Si lo rellenas, la consulta puede usar DNS y un proveedor de IP pública. |
-| `updates` | `repository` tiene la forma `propietario/repositorio`. Vacío desactiva la distribución. `check_daily=true` prepara un temporizador una vez configurado el repositorio. Solo consulta si existe el llavero. |
+| `updates` | `repository` tiene la forma `propietario/repositorio`. Vacío desactiva la distribución. `check_daily=true` prepara un temporizador una vez configurado el repositorio. Con `github_auto=true` aplica versiones verificadas del proyecto oficial. En el canal clásico consulta con el llavero existente. |
 
 El RCON opcional lee `/etc/debian-server-manager/minecraft-rcon-password` como root con modo 0600. Debe coincidir con Paper. La instalación no genera ni rota este secreto. Usa escucha local o una protección compatible verificada. Para restauración automática se exige un bloqueo de arranque de Paper frente al marcador de restauración y rutas en el mismo montaje. El operador debe revisar esas salvaguardas por separado.
 
@@ -91,6 +91,16 @@ Si se supera la cuota o la siguiente generación no cabe, el estado queda en `in
 
 ## Distribución y actualización
 
+### GitHub automático desde 0.12.4
+
+En `[updates]` configura `repository = "betoxocampo/Debian-Server-Manager"`, `check_daily = true` y `github_auto = true`. Aplica el TOML revisado con `dsm configure`. Las instalaciones anteriores mantienen su canal hasta que se habilite esta opción. Para la transición inicial usa una copia de confianza de 0.12.4 bajo control de root, contrastada con el commit revisado e integrado. Ejecuta desde allí `sudo python3 -IB ./dsm.py update --github --dry-run` y después el mismo comando sin `--dry-run`. Configura el modo automático tras activar la versión nueva.
+
+El temporizador diario inicia una unidad transitoria independiente. Consulta `journalctl -u dsm-github-apply.service` y `sudo dsm doctor`. La actualización puede reiniciar los componentes de DSM. Conserva las exclusiones de tareas, el TOML, las instantáneas y el límite contra retrocesos. Los trabajadores externos de respaldo siguen bajo gestión separada. Cada `sudo dsm rollback` revierte una transacción, incluida una configuración posterior al cambio de versión.
+
+La confianza se deposita en GitHub por HTTPS, el repositorio y flujo de CI fijados, la rama protegida y la verificación del commit por GitHub. La API pública no requiere token local. El árbol del squash debe coincidir con el del PR revisado por Codex sin hallazgos. Se exige CI correcta para el PR y para main. El inventario SHA-256 del mismo commit se contrasta con el archivo descargado antes de activar una versión superior. No hay firma independiente fuera de GitHub en este canal. Un cambio del flujo fijado requiere revisar la transición con la versión instalada. Si faltan evidencias, hay límites de API o se mueve la rama durante la descarga, se conserva la instalación y se reintenta en el siguiente ciclo.
+
+### Canal clásico opcional
+
 El mantenedor utiliza una máquina de confianza y un directorio de salida nuevo fuera del árbol público. Tras revisar, probar y aumentar la versión en el paquete y `pyproject.toml` puede generar los activos de actualización con `python3.13 -I -B ./dsm.py release-source ../dsm-release`. El tar incluye las fuentes de ejecución. El manifiesto vence en 60 días. Renueva la publicación antes del vencimiento.
 
 Firma los bytes exactos de `manifest.json` con una clave OpenPGP de publicación mantenida fuera del servidor. Un ejemplo de firma local es `gpg --local-user HUELLA --detach-sign --output manifest.json.sig manifest.json` desde el directorio de salida. Distribuye `source.tar.gz`, `manifest.json` y `manifest.json.sig` juntos como activos de la última versión estable en GitHub Releases. El ZIP de desarrollo y el archivo automático del repositorio no cumplen este contrato.
@@ -108,7 +118,7 @@ En `sudo dsm doctor`, `update_repository_configured` indica si hay un repositori
 
 `--check` autentica el manifiesto. `--dry-run` verifica y extrae una versión nueva en almacenamiento temporal, comprueba el host y enumera archivos gestionados. La actualización completa conserva los bytes del TOML y registra la transacción. Se comprueban firma con sqv, compatibilidad, vencimiento, versión, límites, tamaño y SHA-256. El entorno usa ruedas fijadas por hash. La descarga se ejecuta sin privilegios y la instalación de dependencias se realiza sin índice. Revisa el resultado mediante `journalctl -u dsm-update-check.service`.
 
-Después de una reversión, la versión más alta aceptada sigue siendo el límite contra retrocesos. Publica un número superior para distribuir una corrección. Un cambio de esquema incompatible exige primero una versión de transición. DSM 0.12.3 admite el esquema 1. No edites archivos instalados para saltarte los controles.
+Después de una reversión, la versión más alta aceptada sigue siendo el límite contra retrocesos. Publica un número superior para distribuir una corrección. Un cambio de esquema incompatible exige primero una versión de transición. DSM 0.12.4 admite el esquema 1. No edites archivos instalados para saltarte los controles.
 
 Las actualizaciones se excluyen entre sí desde la descarga. Los cambios administrativos se bloquean durante la preparación y activación. Modificar únicamente los ajustes de consulta de versiones no requiere reiniciar el MCP. Una interrupción antes de crear la marca de preparación puede dejar un directorio `.preparing-*` que no bloquea el reintento. Si queda un árbol parcial con marca y nombre de versión, el siguiente intento lo aparta en un subdirectorio con prefijo `.retained-` dentro de `releases`. No se purga de forma automática. Revisa el espacio libre y las referencias de recuperación antes de limpiar versiones.
 
