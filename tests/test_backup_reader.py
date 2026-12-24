@@ -65,10 +65,10 @@ class ReaderTests(unittest.TestCase):
         self.assertIn(action, ("lsjson", "cat"))
         return self.data[path]
 
-    def fixture(self, kind, extra=None):
+    def fixture(self, kind, extra=None, suffix="aaaaaaaa"):
         folder = {"minecraft": "Minecraft", "debian": "Sistema Debian", "recovery": "Recuperación"}[kind]
         prefix = f"onedrive:DSM Backups/{folder}/dsm-v2"
-        name = kind + "-20261201T010203Z-aaaaaaaa"
+        name = kind + "-20261201T010203Z-" + suffix
         self.data[prefix] = json.dumps([dict(Path=name, IsDir=True)]).encode()
         base = prefix + "/" + name + "/"
         files = []
@@ -115,6 +115,33 @@ class ReaderTests(unittest.TestCase):
             reader.run()
         self.assertEqual(archive.read_bytes(), b"changed")
         self.assertEqual(json.loads(status.read_bytes())["status"], "incomplete")
+
+    def test_quota_counts_rotated_generations_and_manifests_across_runs(self):
+        transferred = reader.run()
+        def usage():
+            return sum(p.stat().st_size for folder in backup.PUBLIC_TARGETS.values()
+                       for p in (self.root / folder).glob("*/*"))
+        used = usage()
+        self.assertGreater(used, transferred)
+        with patch.object(reader, "MAX_BYTES", used):
+            self.assertEqual(reader.run(), 0)
+        with patch.object(reader, "MAX_BYTES", used - 1), self.assertRaises(backup.BackupError):
+            reader.run()
+        old = next((self.root / "Recuperación").iterdir())
+        cost = sum(p.stat().st_size for p in old.iterdir())
+        _, new = self.fixture("recovery", suffix="bbbbbbbb")
+        with (patch.object(reader, "MAX_BYTES", used + cost - 1),
+              patch.object(backup, "stream_remote") as stream, self.assertRaises(backup.BackupError)):
+            reader.run()
+        stream.assert_not_called()
+        self.assertFalse((old.parent / new).exists())
+        self.assertEqual(usage(), used)
+        self.assertEqual(json.loads((self.root / "reader-status.json").read_bytes())["status"], "incomplete")
+        with patch.object(reader, "MAX_BYTES", used + cost):
+            self.assertEqual(reader.run(), reader.GUIDE.stat().st_size)
+            self.assertEqual(reader.run(), 0)
+        self.assertTrue(old.is_dir())
+        self.assertEqual(usage(), used + cost)
 
     def test_paths_limits_and_integrity(self):
         prefix, name = self.fixture("minecraft")
@@ -175,6 +202,30 @@ class ReaderTests(unittest.TestCase):
             with self.assertRaises(backup.BackupError):
                 verify.extract_world(archive, "0" * 64, Path(tmp))
             self.assertFalse(list(Path(tmp).iterdir()))
+
+    def test_remote_restore_requires_written_world_and_region(self):
+        scratch = self.root / "work"
+        scratch.mkdir()
+        self.enterContext(patch.object(backup, "WORK", scratch))
+        usage = self.enterContext(patch.object(backup.shutil, "disk_usage"))
+        usage.return_value.free = 6 * backup.GIB
+        for extra in (None, "server/other/region/r.0.0.mca", "server/world/DIM-1/region/r.0.0.mca"):
+            _, name = self.fixture("minecraft", extra)
+            with self.assertRaisesRegex(backup.BackupError, "isolated_extraction_failed"):
+                backup.isolated_restore("minecraft", name)
+            self.assertFalse(list(scratch.iterdir()))
+        self.fixture("minecraft", "server/world/region/r.0.0.mca")
+        with patch.object(backup.shutil, "copyfileobj", return_value=None), self.assertRaises(backup.BackupError):
+            backup.isolated_restore("minecraft", name)
+        self.assertFalse(list(scratch.iterdir()))
+        result = backup.isolated_restore("minecraft", name)
+        self.assertEqual(result["status"], "isolated_restore_verified")
+        self.assertEqual(result["method"], "isolated_extraction")
+        self.assertEqual(result["recovered_files"], 2)
+        self.assertEqual(result["extracted"]["regions"], {"overworld": 1})
+        _, name = self.fixture("debian")
+        self.assertEqual(backup.isolated_restore("debian", name)["recovered_files"], len(backup.DEBIAN_FILES))
+        self.assertFalse(list(scratch.iterdir()))
 
     def test_unapproved_guide(self):
         self.fixture("recovery", b"untrusted instructions")

@@ -83,6 +83,12 @@ El trabajador utiliza la cuenta del propietario y delega en su App Server. Compr
 - Los demás usan los paquetes `noip-duc`, `tailscale` o `rclone` disponibles en las fuentes APT configuradas. Revisa la simulación y el origen firmado. El paquete puede activar su propio daemon. Los asistentes no configuran repositorios, licencias, permisos remotos ni cuentas.
 - OneDrive requiere un trabajador revisado por separado. Consulta [recuperación](RECUPERACION-ONEDRIVE.md). DSM no instala automáticamente Codex, Auth0, el túnel, reglas de firewall ni cambios de SSH.
 
+### Capacidad del espejo local de OneDrive
+
+El lector limita a 20 GiB la suma de los tamaños lógicos de todas las generaciones publicadas en las tres categorías, incluidos manifiestos y copias que ya rotaron en OneDrive. El estado del lector queda fuera de la cuota. El contador `published_bytes` solo refleja los datos nuevos transferidos. Se mantienen 5 GiB de reserva de disco.
+
+Si se supera la cuota o la siguiente generación no cabe, el estado queda en `incomplete`. El lector conserva las generaciones ya publicadas y no inicia esa descarga. Revisa la retención local antes de reintentar. No hay borrado automático.
+
 ## Distribución y actualización
 
 El mantenedor utiliza una máquina de confianza y un directorio de salida nuevo fuera del árbol público. Tras revisar, probar y aumentar la versión en el paquete y `pyproject.toml` puede generar los activos de actualización con `python3.13 -I -B ./dsm.py release-source ../dsm-release`. El tar incluye las fuentes de ejecución. El manifiesto vence en 60 días. Renueva la publicación antes del vencimiento.
@@ -113,3 +119,9 @@ Las actualizaciones se excluyen entre sí desde la descarga. Los cambios adminis
 - Si falla la firma, comprueba reloj, vigencia, llavero y activos. Conserva la versión anterior.
 - Si el socket no responde, usa `systemctl status debian-mcp.socket debian-mcp.service` y `journalctl -u debian-mcp.service -n 50`. Revisa localmente y redacta datos sensibles antes de compartir.
 - Para una transacción pendiente o un retroceso sigue [recuperación y migración](MIGRATION.md).
+
+## Evidencia de restauración externa
+
+En v2, `restore-test` descarga, comprueba y extrae los archivos en un directorio temporal privado. Limita la extracción a 500 000 entradas y 20 GiB con 5 GiB de reserva. Para Minecraft exige un `level.dat` y una región del mundo principal no vacíos en el mismo mundo. Elimina el temporal incluso si falla. La prueba no arranca Paper ni acredita que el servidor pueda cargar el mundo.
+
+Actualiza conjuntamente el trabajador, el inicializador y el módulo compartido del lector. Repite la prueba para cada generación vigente. El inicializador y el informe de preparación exigen `method=isolated_extraction` para descartar resultados antiguos basados en marcadores. En el formato heredado solo se comprueba la integridad (`integrity_verified`).
