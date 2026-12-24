@@ -79,6 +79,12 @@ El trabajador utiliza la cuenta del propietario y delega en su App Server. Compr
 - Los demás usan los paquetes `noip-duc`, `tailscale` o `rclone` disponibles en las fuentes APT configuradas. Revisa la simulación y el origen firmado. El paquete puede activar su propio daemon. Los asistentes no configuran repositorios, licencias, permisos remotos ni cuentas.
 - OneDrive requiere un trabajador revisado por separado. Consulta [recuperación](RECUPERACION-ONEDRIVE.md). DSM no instala automáticamente Codex, Auth0, el túnel, reglas de firewall ni cambios de SSH.
 
+### Capacidad del espejo local de OneDrive
+
+El lector limita a 20 GiB la suma de los tamaños lógicos de todas las generaciones publicadas en las tres categorías, incluidos manifiestos y copias que ya rotaron en OneDrive. El estado del lector queda fuera de la cuota. El contador `published_bytes` solo refleja los datos nuevos transferidos. Se mantienen 5 GiB de reserva de disco.
+
+Si se supera la cuota o la siguiente generación no cabe, el estado queda en `incomplete`. El lector conserva las generaciones ya publicadas y no inicia esa descarga. Revisa la retención local antes de reintentar. No hay borrado automático.
+
 ## Distribución y actualización
 
 El mantenedor utiliza una máquina de confianza y un directorio de salida nuevo fuera del árbol público. Tras revisar, probar y aumentar la versión en el paquete y `pyproject.toml` puede generar los activos de actualización con `python3.13 -I -B ./dsm.py release-source ../dsm-release`. El tar incluye las fuentes de ejecución. El manifiesto vence en 60 días. Renueva la publicación antes del vencimiento.
