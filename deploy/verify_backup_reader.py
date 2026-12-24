@@ -52,9 +52,9 @@ def check_snapshot(now):
                     result["world_sha256"] = item["sha256"]
     require(status.read_bytes() == raw)
     # Match the installed weekly inventory timer (Sunday, 06:45 UTC).
-    local = now.astimezone(backup.LOCAL_ZONE)
-    sunday = local.replace(hour=6, minute=45, second=0, microsecond=0) - timedelta(days=local.isoweekday() % 7)
-    if sunday > local:
+    utc = now.astimezone(UTC)
+    sunday = utc.replace(hour=6, minute=45, second=0, microsecond=0) - timedelta(days=utc.isoweekday() % 7)
+    if sunday > utc:
         sunday -= timedelta(days=7)
     for kind, due in (("minecraft", backup.backup_cycle(now)), ("debian", sunday)):
         latest = stamp(result["categories"][kind]["latest"])

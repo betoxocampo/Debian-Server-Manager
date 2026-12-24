@@ -35,6 +35,10 @@ Usa una ruta nueva si ya existe una copia de trabajo. El archivo debe pertenecer
 
 El RCON opcional lee `/etc/debian-server-manager/minecraft-rcon-password` como root con modo 0600. Debe coincidir con Paper. La instalación no genera ni rota este secreto. Usa escucha local o una protección compatible verificada. Para restauración automática se exige un bloqueo de arranque de Paper frente al marcador de restauración y rutas en el mismo montaje. El operador debe revisar esas salvaguardas por separado.
 
+### Ciclo semanal del inventario Debian
+
+El verificador toma como referencia el último domingo a las 06:45 UTC, igual que `dsm-backup-debian.timer`. Desde ese instante, una muestra anterior indica `pending_refresh`. Una muestra actual con un inventario anterior al ciclo indica `behind_cycle`. La zona configurada para el ciclo diario de Minecraft no cambia el horario semanal.
+
 ## Permisos y acceso remoto
 
 El proceso MCP usa la cuenta `dsm-mcp`. El adaptador de referencia usa `dsm-tunnel` y el grupo `dsm-bridge`. En modo `private`, quien pueda abrir el socket podrá consultar el catálogo local completo que hayas habilitado. Limita el acceso al socket y mantén este modo fuera de redes y túneles. Evita publicar el puerto del adaptador.

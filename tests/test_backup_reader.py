@@ -233,6 +233,25 @@ class ReaderTests(unittest.TestCase):
             reader.run()
         self.assertFalse(list((self.root / "Recuperación").iterdir()))
 
+    @patch.object(verify.os, "access", return_value=False)
+    def test_weekly_cycle_uses_sunday_utc_across_time_zones(self, access):
+        from datetime import timezone
+
+        due = datetime(2026, 12, 6, 6, 45, tzinfo=UTC)
+        before = due - timedelta(seconds=1)
+        with patch.object(backup, "time_now", return_value=before.isoformat()):
+            reader.run()
+        for offset in (-8, 9):
+            zone = timezone(timedelta(hours=offset))
+            with self.subTest(offset=offset), patch.object(backup, "LOCAL_ZONE", zone):
+                self.assertEqual(verify.check_snapshot(before.astimezone(zone))["debian_cycle"], "current_at_sample")
+                self.assertEqual(verify.check_snapshot(due.astimezone(zone))["debian_cycle"], "pending_refresh")
+        with patch.object(backup, "time_now", return_value=due.isoformat()):
+            reader.run()
+        with patch.object(backup, "LOCAL_ZONE", timezone(timedelta(hours=-8))):
+            self.assertEqual(verify.check_snapshot(due)["debian_cycle"], "behind_cycle")
+        self.assertEqual(verify.cycle_status(due, due, due), "current_at_sample")
+
     def test_profile(self):
         for flag, project, expected in (("0", "debian-server-manager", None),
                                         ("1", "other", None), ("1", "debian-server-manager", "read")):
