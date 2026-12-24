@@ -73,6 +73,28 @@ def check_member(entry):
                               r"server\.properties|rclone\.conf|\.kdbx|\.jks|\.ppk|\.pass$)", entry.name))
 
 
+def generation_bytes(directory, gid):
+    check_dir(directory, gid)
+    total = 0
+    for path in directory.iterdir():
+        info = path.lstat()
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == os.geteuid()
+                and info.st_gid == gid and stat.S_IMODE(info.st_mode) == 0o640)
+        total += info.st_size
+    return total
+
+
+def retained_bytes(gid):
+    # Local generations survive remote rotation, even after a partially completed refresh.
+    total = 0
+    for folder in backup.PUBLIC_TARGETS.values():
+        parent = ROOT / folder
+        check_dir(parent, gid)
+        for directory in parent.iterdir():
+            total += generation_bytes(directory, gid)
+    return total
+
+
 def publish(parent, category, name, items, remaining, gid):
     target = parent / name
     total = sum(item["size"] for item in items)
@@ -87,15 +109,12 @@ def publish(parent, category, name, items, remaining, gid):
     if os.path.lexists(target):
         check_dir(target, gid)
         require({p.name for p in target.iterdir()} == {backup.MANIFEST, *(i["name"] for i in items)})
-        for path in target.iterdir():
-            info = path.lstat()
-            require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_uid == os.geteuid()
-                    and info.st_gid == gid and stat.S_IMODE(info.st_mode) == 0o640)
         require((target / backup.MANIFEST).read_bytes() == manifest)
         require(all(backup.asset(target / item["name"]) == item for item in items))
-        return 0
+        return 0, 0
 
-    require(total <= remaining and shutil.disk_usage(parent).free >= total + RESERVE)
+    cost = total + len(manifest)
+    require(cost <= remaining and shutil.disk_usage(parent).free >= cost + RESERVE)
     with tempfile.TemporaryDirectory(dir=ROOT) as private:
         stage = Path(private) / name
         stage.mkdir()
@@ -115,7 +134,7 @@ def publish(parent, category, name, items, remaining, gid):
         os.chown(stage, -1, gid)
         stage.chmod(0o750)
         stage.rename(target)
-    return total
+    return total, cost
 
 
 def write_status(gid, state, generations_seen=None):
@@ -138,17 +157,21 @@ def run():
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         write_status(gid, "incomplete")
         observed = {}
-        remaining = MAX_BYTES
+        remaining = MAX_BYTES - retained_bytes(gid)
+        require(remaining >= 0)
+        published = 0
         for category, folder in backup.PUBLIC_TARGETS.items():
             parent = ROOT / folder
             check_dir(parent, gid)
             observed[category] = []
             for name, items in generations(category):
-                remaining -= publish(parent, category, name, items, remaining, gid)
+                transferred, cost = publish(parent, category, name, items, remaining, gid)
+                remaining -= cost
+                published += transferred
                 observed[category].append(name)
             observed[category].sort(key=backup.generation_order, reverse=True)
         write_status(gid, "verified", observed)
-        return MAX_BYTES - remaining
+        return published
     finally:
         os.close(fd)
 
