@@ -84,9 +84,25 @@ def generation_bytes(directory, gid):
     return total
 
 
+def interrupted_bytes(path, depth=0):
+    # A private temporary directory can contain a status file or one staged generation.
+    info = path.lstat()
+    require(info.st_uid == os.geteuid() and info.st_dev == ROOT.stat().st_dev)
+    if stat.S_ISREG(info.st_mode):
+        require(depth > 0 and info.st_nlink == 1)
+        return info.st_size
+    require(stat.S_ISDIR(info.st_mode) and depth < 2)
+    return sum(interrupted_bytes(child, depth + 1) for child in path.iterdir())
+
+
 def retained_bytes(gid):
     # Local generations survive remote rotation, even after a partially completed refresh.
     total = 0
+    for path in ROOT.iterdir():
+        if path.name in backup.PUBLIC_TARGETS.values() or path.name == "reader-status.json":
+            continue
+        require(path.name.startswith("tmp"))
+        total += interrupted_bytes(path)
     for folder in backup.PUBLIC_TARGETS.values():
         parent = ROOT / folder
         check_dir(parent, gid)

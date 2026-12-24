@@ -37,7 +37,7 @@ class ReaderTests(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.root.chmod(0o750)
         self.enterContext(patch.object(reader, "ROOT", self.root))
-        guide = self.root / "guide.md"
+        guide = Path(self.enterContext(tempfile.TemporaryDirectory())) / "guide.md"
         guide.write_bytes(b"synthetic guide")
         guide.chmod(0o640)
         self.enterContext(patch.object(reader, "GUIDE", guide))
@@ -142,6 +142,41 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual(reader.run(), 0)
         self.assertTrue(old.is_dir())
         self.assertEqual(usage(), used + cost)
+
+    def test_interrupted_stages_consume_quota_without_cleanup(self):
+        stage = self.root / "tmpabandoned"
+        stage.mkdir(mode=0o700)
+        (stage / "reader-status.json").write_bytes(b"old")
+        (stage / "generation").mkdir()
+        partial = stage / "generation" / "partial"
+        partial.write_bytes(b"unique")
+        self.assertEqual(reader.retained_bytes(self.root.stat().st_gid), 9)
+        with (patch.object(reader, "MAX_BYTES", 8), patch.object(backup, "stream_remote") as stream,
+              self.assertRaises(backup.BackupError)):
+            reader.run()
+        stream.assert_not_called()
+        self.assertEqual(partial.read_bytes(), b"unique")
+        (stage / "link").symlink_to(self.root)
+        with self.assertRaises(backup.BackupError):
+            reader.run()
+        self.assertTrue((stage / "link").is_symlink())
+
+    def test_preflight_before_download_in_both_layouts(self):
+        _, name = self.fixture("debian")
+        manifest = backup.load_manifest("debian", name)
+        size = manifest["files"][0]["size"]
+        with (patch.object(backup, "WORK", self.root), patch.object(backup, "load_manifest", return_value=manifest),
+              patch.object(backup.shutil, "disk_usage") as usage, patch.object(backup, "stream_remote") as stream):
+            usage.return_value.free = 5 * backup.GIB + size - 1
+            for legacy in (False, True):
+                with self.assertRaisesRegex(backup.BackupError, "insufficient_download_space"):
+                    backup.isolated_restore("debian", name, legacy=legacy)
+            stream.assert_not_called()
+            usage.return_value.free += 1
+            stream.side_effect = backup.BackupError("download_started")
+            with self.assertRaisesRegex(backup.BackupError, "download_started"):
+                backup.isolated_restore("debian", name)
+            stream.assert_called_once()
 
     def test_paths_limits_and_integrity(self):
         prefix, name = self.fixture("minecraft")

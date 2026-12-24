@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.12.3 (en preparación)
+
+- El MCP exige evidencia de extracción aislada. El trabajador comprueba el espacio antes de descargar y de nuevo antes de extraer. Estas comprobaciones no acreditan un arranque de Paper.
+- El lector incluye generaciones retenidas, manifiestos y temporales interrumpidos en la cuota acumulada sin borrarlos. El verificador semanal usa el domingo a las 06:45 UTC.
+- Para conservar el destino existente, configura `remote_folder` en el TOML privado de ambos trabajadores. Si se omite, se usa `DSM Backups`. Comprueba la coincidencia de rutas y de la guía aprobada antes de activar el servicio.
+
 ## 0.12.2
 
 - El gestor escribe la marca de preparación antes de asignar el nombre de la versión al directorio. Si el proceso se interrumpe en ese paso, se puede reintentar sin sobrescribir directorios desconocidos.
