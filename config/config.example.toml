@@ -37,3 +37,4 @@ noip_hosts = ""
 [updates]
 repository = ""
 check_daily = true
+github_auto = false

@@ -1,6 +1,6 @@
 # Debian Server Manager
 
-DSM exposes Debian telemetry and scoped operations through MCP. Start locally and enable Paper, No-IP, Tailscale, external backup reporting, Codex or a protected tunnel individually. The 0.12.3 candidate requires Debian 13 amd64 with systemd and Python 3.13.
+DSM exposes Debian telemetry and scoped operations through MCP. Start locally and enable Paper, No-IP, Tailscale, external backup reporting, Codex or a protected tunnel individually. Version 0.12.4 requires Debian 13 amd64 with systemd and Python 3.13.
 
 ## Try it on a clean test machine
 
@@ -42,4 +42,4 @@ DSM checks the previous release, environment and snapshot metadata before rollba
 
 ## Contributing
 
-Use one branch per task and a separate Git worktree for concurrent chats. Follow the [contribution guide](../../CONTRIBUTING.md) and [isolated test procedure](../TEST_REPORT.md). Run `python3 .github/check_public.py` against the staged files before committing. Review the diff and the latest **DSM checks** and Codex review on the pull request. Merging requires owner approval. Deployment is a separate, explicitly authorized operation using verified backups and a signed release. Revert a squash commit through another pull request.
+Use one branch per task and a separate Git worktree for concurrent chats. Follow the [contribution guide](../../CONTRIBUTING.md) and [isolated test procedure](../TEST_REPORT.md). Run `python3 .github/check_public.py` against the staged files before committing. Review the diff and the latest **DSM checks** and Codex review on the pull request. Merging requires owner approval. Deployment is a separate, explicitly authorized operation using verified backups and the reviewed GitHub channel or a signed release. Revert a squash commit through another pull request.

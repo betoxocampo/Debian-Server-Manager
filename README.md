@@ -4,7 +4,7 @@ Consulta la salud de tu servidor Debian, revisa incidencias y administra servici
 
 [English](docs/en/README.md) · [Instalación y operación](docs/OPERATIONS.md) · [Catálogo MCP](docs/TOOLS.md) · [Permisos](docs/OPERATIONS.md#permisos-y-acceso-remoto) · [Migración](docs/MIGRATION.md) · [Contribuir con Codex](CONTRIBUTING.md)
 
-**Versión 0.12.3 (en preparación) · Debian 13 amd64 · Python 3.13 · [MIT](LICENSE)**
+**Versión 0.12.4 · Debian 13 amd64 · Python 3.13 · [MIT](LICENSE)**
 
 ## Cómo funciona
 
@@ -61,7 +61,7 @@ La disponibilidad depende de la instalación y los permisos. Consulta `server_in
 
 ## Actualización y recuperación
 
-Después de [configurar una fuente firmada](docs/OPERATIONS.md), ejecuta `sudo dsm update`. La consulta diaria solo informa. `sudo dsm recover` trata una activación interrumpida y `sudo dsm rollback` recupera la versión o configuración anterior. Las instantáneas de DSM excluyen los mundos y las credenciales de otros servicios.
+El [modo automático de GitHub](docs/OPERATIONS.md#distribución-y-actualización) permite instalar versiones revisadas con CI y SHA-256 sin administrar claves. Se activa con `github_auto = true` en el repositorio oficial. El canal clásico conserva la consulta diaria. `sudo dsm recover` trata una activación interrumpida y `sudo dsm rollback` recupera la versión o configuración anterior. Las instantáneas de DSM excluyen los mundos y las credenciales de otros servicios.
 
 El [laboratorio de recuperación de Minecraft](tests/labs/minecraft-recovery/README.md) comprueba la coherencia de la evidencia con datos ficticios. No restaura mundos ni autoriza reinicios.
 

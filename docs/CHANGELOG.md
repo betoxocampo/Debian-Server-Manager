@@ -1,6 +1,11 @@
 # Historial de cambios
 
-## 0.12.3 (en preparación)
+## 0.12.4
+
+- Actualización diaria opcional desde el repositorio oficial por GitHub, con revisión y CI vinculadas al código descargado, inventario SHA-256 y reversión transaccional. Las instalaciones anteriores conservan el canal clásico hasta activar la opción.
+- Incluye los cambios de 0.12.3.
+
+## 0.12.3 (sin publicación independiente)
 
 - El MCP exige evidencia de extracción aislada. El trabajador comprueba el espacio antes de descargar y de nuevo antes de extraer. Estas comprobaciones no acreditan un arranque de Paper.
 - El lector incluye generaciones retenidas, manifiestos y temporales interrumpidos en la cuota acumulada sin borrarlos. El verificador semanal usa el domingo a las 06:45 UTC.

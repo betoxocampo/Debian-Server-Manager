@@ -66,6 +66,7 @@ class Integrations:
 class Updates:
     repository: str = ""
     check_daily: bool = True
+    github_auto: bool = False
 
 
 @dataclass(frozen=True)
@@ -134,6 +135,10 @@ def parse(raw: str) -> Settings:
         raise ValueError("Minecraft ports must be distinct")
     if not all(1 <= p <= 65535 for p in (mc.java_port, mc.bedrock_port, mc.rcon_port)):
         raise ValueError("port")
+    if cfg.updates.github_auto:
+        from debian_manager.lifecycle.github import REPO
+        if cfg.updates.repository != REPO or not cfg.updates.check_daily:
+            raise ValueError("GitHub automation requires the official repository and daily timer")
     if cfg.updates.repository and not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_-][A-Za-z0-9_.-]*", cfg.updates.repository):
         raise ValueError("expected owner/repository")
     hosts = cfg.integrations.noip_hosts
