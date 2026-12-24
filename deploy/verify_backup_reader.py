@@ -1,14 +1,10 @@
 """Local verification only. Never contact OneDrive, start a server or run archive contents."""
 import argparse
-from collections import Counter
 from datetime import UTC, datetime, timedelta
 import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
-import tarfile
-import tempfile
 
 from . import dsm_backup_reader as reader
 from .dsm_backup_reader import backup, require
@@ -71,46 +67,7 @@ def extract_world(path, digest, scratch):
     # Complete preflight before creating any archive member. Source is root-owned.
     require(backup.asset(path)["sha256"] == digest)
     require(path.with_name(path.name + ".sha256").read_bytes() == f"{digest}  {path.name}\n".encode())
-    budget = min(20 * backup.GIB, shutil.disk_usage(scratch).free - reader.RESERVE)
-    count = 0
-
-    def preflight(entry):
-        nonlocal budget, count
-        reader.check_member(entry)
-        count += 1
-        budget -= entry.size + 4096
-        require(entry.size >= 0 and count <= 500000 and budget >= 0)
-
-    backup.verify_archive(path, "minecraft", entry_check=preflight)
-    regions = Counter()
-    levels = files = size = 0
-    with tempfile.TemporaryDirectory(dir=scratch) as tmp, tarfile.open(path, "r|gz") as archive:
-        for member in archive:
-            count -= 1
-            target = Path(tmp) / member.name
-            require(target.resolve().is_relative_to(Path(tmp)))
-            if member.isdir():
-                target.mkdir(parents=True, exist_ok=True)
-                continue
-            require(member.isfile())
-            target.parent.mkdir(parents=True, exist_ok=True)
-            with archive.extractfile(member) as src, target.open("xb") as dst:
-                shutil.copyfileobj(src, dst)
-            require(target.stat().st_size == member.size)
-            files += 1
-            size += member.size
-            parts = Path(member.name).parts
-            if len(parts) == 3 and parts[2] == "level.dat":
-                require(member.size > 0)
-                levels += 1
-            if target.parent.name == "region" and target.suffix == ".mca":
-                require(member.size > 0)
-                dimension = ("nether" if "DIM-1" in parts or "the_nether" in parts or parts[1].endswith("_nether")
-                             else "end" if "DIM1" in parts or "the_end" in parts or parts[1].endswith("_the_end")
-                             else "custom" if "dimensions" in parts and "overworld" not in parts else "overworld")
-                regions[dimension] += 1
-        require(not count and levels and regions["overworld"])
-    return dict(files=files, bytes=size, level_dat=levels, regions=dict(regions))
+    return backup.extract_isolated(path, "minecraft", scratch, reader.RESERVE, reader.check_member)
 
 
 def main():

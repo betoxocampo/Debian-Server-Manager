@@ -203,6 +203,30 @@ class ReaderTests(unittest.TestCase):
                 verify.extract_world(archive, "0" * 64, Path(tmp))
             self.assertFalse(list(Path(tmp).iterdir()))
 
+    def test_remote_restore_requires_written_world_and_region(self):
+        scratch = self.root / "work"
+        scratch.mkdir()
+        self.enterContext(patch.object(backup, "WORK", scratch))
+        usage = self.enterContext(patch.object(backup.shutil, "disk_usage"))
+        usage.return_value.free = 6 * backup.GIB
+        for extra in (None, "server/other/region/r.0.0.mca", "server/world/DIM-1/region/r.0.0.mca"):
+            _, name = self.fixture("minecraft", extra)
+            with self.assertRaisesRegex(backup.BackupError, "isolated_extraction_failed"):
+                backup.isolated_restore("minecraft", name)
+            self.assertFalse(list(scratch.iterdir()))
+        self.fixture("minecraft", "server/world/region/r.0.0.mca")
+        with patch.object(backup.shutil, "copyfileobj", return_value=None), self.assertRaises(backup.BackupError):
+            backup.isolated_restore("minecraft", name)
+        self.assertFalse(list(scratch.iterdir()))
+        result = backup.isolated_restore("minecraft", name)
+        self.assertEqual(result["status"], "isolated_restore_verified")
+        self.assertEqual(result["method"], "isolated_extraction")
+        self.assertEqual(result["recovered_files"], 2)
+        self.assertEqual(result["extracted"]["regions"], {"overworld": 1})
+        _, name = self.fixture("debian")
+        self.assertEqual(backup.isolated_restore("debian", name)["recovered_files"], len(backup.DEBIAN_FILES))
+        self.assertFalse(list(scratch.iterdir()))
+
     def test_unapproved_guide(self):
         self.fixture("recovery", b"untrusted instructions")
         with self.assertRaises(backup.BackupError):

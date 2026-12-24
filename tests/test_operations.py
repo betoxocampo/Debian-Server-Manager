@@ -174,6 +174,18 @@ class Operations(unittest.TestCase):
         self.assertIn("occupancy_unknown", result["alerts"])
         self.assertFalse(result["external"]["isolated_restore_evidence"])
 
+    def test_readiness_rejects_old_marker_only_evidence(self):
+        now = datetime(2026, 12, 12, tzinfo=UTC)
+        generation = "minecraft-20261211T040000Z-00000000"
+        check = dict(status="isolated_restore_verified", category="minecraft", generation=generation,
+                     verified_at=now.isoformat(), recovered_files=1)
+        state = {"categories": {"minecraft": {"last_generation": generation, "verified_generations": [generation]}},
+                 "restoration_evidence": {"minecraft": {generation: check}}}
+        for expected in (False, True):
+            result = minecraft_readiness.summarize(now, {}, {}, {}, {}, {}, state)
+            self.assertIs(result["external"]["isolated_restore_evidence"], expected)
+            check.update(method="isolated_extraction", recovered_files=2)
+
     def test_single_player_prank_limited_partial_and_replay(self):
         args = {"player": ".Example"}
         operation = validate("minecraft", "prank", args)

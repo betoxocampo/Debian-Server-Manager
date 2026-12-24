@@ -115,3 +115,9 @@ Las actualizaciones se excluyen entre sí desde la descarga. Los cambios adminis
 - Si falla la firma, comprueba reloj, vigencia, llavero y activos. Conserva la versión anterior.
 - Si el socket no responde, usa `systemctl status debian-mcp.socket debian-mcp.service` y `journalctl -u debian-mcp.service -n 50`. Revisa localmente y redacta datos sensibles antes de compartir.
 - Para una transacción pendiente o un retroceso sigue [recuperación y migración](MIGRATION.md).
+
+## Evidencia de restauración externa
+
+En v2, `restore-test` descarga, comprueba y extrae los archivos en un directorio temporal privado. Limita la extracción a 500 000 entradas y 20 GiB con 5 GiB de reserva. Para Minecraft exige un `level.dat` y una región del mundo principal no vacíos en el mismo mundo. Elimina el temporal incluso si falla. La prueba no arranca Paper ni acredita que el servidor pueda cargar el mundo.
+
+Actualiza conjuntamente el trabajador, el inicializador y el módulo compartido del lector. Repite la prueba para cada generación vigente. El inicializador y el informe de preparación exigen `method=isolated_extraction` para descartar resultados antiguos basados en marcadores. En el formato heredado solo se comprueba la integridad (`integrity_verified`).

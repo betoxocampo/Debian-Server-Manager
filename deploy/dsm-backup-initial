@@ -62,7 +62,9 @@ def main():
     for name in ("minecraft", "debian"):
         for generation in category(name)["verified_generations"]:
             check = read_state().get("restoration_evidence", {}).get(name, {}).get(generation, {})
-            if check.get("format") != FORMAT or check.get("status") != "isolated_restore_verified":
+            if (check.get("format") != FORMAT or check.get("status") != "isolated_restore_verified"
+                    or check.get("method") != "isolated_extraction" or check.get("category") != name
+                    or check.get("generation") != generation):
                 run("/usr/bin/python3", "-I", "/opt/dsm-backup/dsm_backup.py",
                     "restore-test", "--category", name, "--generation", generation)
 
