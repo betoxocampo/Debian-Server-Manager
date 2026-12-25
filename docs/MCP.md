@@ -22,7 +22,7 @@ Los requisitos adicionales resumen los controles de administración y del broker
 
 ## Planes críticos
 
-Omite `confirmation_id` para solicitar el plan. Explica el impacto y espera aprobación explícita del propietario en otro turno. Repite los mismos argumentos con `confirmation_id` igual al `request_id` del plan. Si aparece `awaiting_console`, hace falta aprobación local. Ante una desconexión consulta el estado antes de reintentar.
+Omite `confirmation_id` para solicitar el plan. Explica el impacto y espera aprobación explícita del propietario en otro turno. Repite los mismos argumentos con `confirmation_id` igual al `request_id` devuelto por los planes administrativos. Para `codex_task_start` y `codex_task_continue`, usa el `confirmation_id` devuelto por la nueva vista previa (igual a su `task_id`); en una continuación no reutilices el ID del trabajo anterior. Si aparece `awaiting_console`, hace falta aprobación local. Ante una desconexión consulta el estado antes de reintentar.
 
 ## `admin_cancel_request`
 
@@ -75,7 +75,7 @@ Detiene o reinicia Codex Remote Control. Puede interrumpir sesiones activas.
 - Perfiles · admin
 - Scopes OAuth declarados · read:server, admin:codex
 - Parámetros · `action` (obligatorio, `string`), `confirmation_id` (opcional, `string | null`)
-- Plan y confirmación con `confirmation_id`
+- Plan y confirmación: usa como `confirmation_id` el `request_id` del plan
 - Ejemplo sintético · `{"action": "<sintético>"}`
 
 ## `codex_capabilities`
@@ -167,7 +167,7 @@ Continúa un trabajo terminado de DSM o añade indicaciones al turno activo sin 
 - Scopes OAuth declarados · read:server, admin:codex
 - Parámetros · `confirmation_id` (opcional, `string | null`), `effort` (opcional, `string`), `explicit_astra_override` (opcional, `boolean`), `host_admin` (opcional, `boolean | null`), `model` (opcional, `string | null`), `prompt` (obligatorio, `string`), `task_id` (obligatorio, `string`)
 - En ejecución · host_admin exige todos los scopes administrativos y habilitación local
-- Plan y confirmación con `confirmation_id`
+- Plan y confirmación: usa como `confirmation_id` el `confirmation_id` de la nueva vista previa (`task_id`)
 - Aprobación en consola · host_admin
 - Ejemplo sintético · `{"prompt": "<sintético>", "task_id": "<sintético>"}`
 
@@ -190,7 +190,7 @@ Prepara un encargo local. Sin chat abre hilo nuevo, con chat toma su contexto en
 - Scopes OAuth declarados · read:server, admin:codex
 - Parámetros · `chat_id` (opcional, `string | null`), `confirmation_id` (opcional, `string | null`), `create_project` (opcional, `boolean`), `effort` (opcional, `string`), `explicit_astra_override` (opcional, `boolean`), `mode` (opcional, `string | null`), `model` (opcional, `string | null`), `project` (obligatorio, `string`), `prompt` (obligatorio, `string`)
 - En ejecución · host_admin exige todos los scopes administrativos y habilitación local
-- Plan y confirmación con `confirmation_id`
+- Plan y confirmación: usa como `confirmation_id` el `confirmation_id` de la nueva vista previa (`task_id`)
 - Aprobación en consola · host_admin
 - Ejemplo sintético · `{"project": "<sintético>", "prompt": "<sintético>"}`
 
@@ -222,7 +222,7 @@ Actualiza paquetes, reinicia, apaga o suspende Debian con despertar automático.
 - Perfiles · admin
 - Scopes OAuth declarados · read:server, admin:debian
 - Parámetros · `action` (obligatorio, `string`), `confirmation_id` (opcional, `string | null`), `duration_minutes` (opcional, `integer | null`), `packages` (opcional, `array<string> | null`)
-- Plan y confirmación con `confirmation_id`
+- Plan y confirmación: usa como `confirmation_id` el `request_id` del plan
 - Aprobación en consola · apt_upgrade, poweroff
 - Ejemplo sintético · `{"action": "<sintético>"}`
 
@@ -324,7 +324,7 @@ Detiene o reinicia Paper, crea un respaldo o restaura un mundo. Restore exige no
 - Perfiles · admin
 - Scopes OAuth declarados · read:server, admin:minecraft
 - Parámetros · `action` (obligatorio, `string`), `confirmation_id` (opcional, `string | null`), `name` (opcional, `string | null`)
-- Plan y confirmación con `confirmation_id`
+- Plan y confirmación: usa como `confirmation_id` el `request_id` del plan
 - Aprobación en consola · restore
 - Ejemplo sintético · `{"action": "<sintético>"}`
 
@@ -426,7 +426,7 @@ Detiene o reinicia el cliente DUC de No-IP.
 - Perfiles · admin
 - Scopes OAuth declarados · read:server, admin:noip
 - Parámetros · `action` (obligatorio, `string`), `confirmation_id` (opcional, `string | null`)
-- Plan y confirmación con `confirmation_id`
+- Plan y confirmación: usa como `confirmation_id` el `request_id` del plan
 - Ejemplo sintético · `{"action": "<sintético>"}`
 
 ## `noip_status`
@@ -567,7 +567,7 @@ Detiene o reinicia tailscaled. Puede cortar la conexión de la tailnet.
 - Perfiles · admin
 - Scopes OAuth declarados · read:server, admin:tailscale
 - Parámetros · `action` (obligatorio, `string`), `confirmation_id` (opcional, `string | null`)
-- Plan y confirmación con `confirmation_id`
+- Plan y confirmación: usa como `confirmation_id` el `request_id` del plan
 - Aprobación en consola · stop
 - Ejemplo sintético · `{"action": "<sintético>"}`
 

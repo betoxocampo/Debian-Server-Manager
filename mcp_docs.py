@@ -138,7 +138,10 @@ def markdown(data):
     lines += ["", "## Planes críticos", "",
               "Omite `confirmation_id` para solicitar el plan. Explica el impacto y espera aprobación "
               "explícita del propietario en otro turno. Repite los mismos argumentos con "
-              "`confirmation_id` igual al `request_id` del plan. "
+              "`confirmation_id` igual al `request_id` devuelto por los planes administrativos. "
+              "Para `codex_task_start` y `codex_task_continue`, usa el `confirmation_id` "
+              "devuelto por la nueva vista previa (igual a su `task_id`); "
+              "en una continuación no reutilices el ID del trabajo anterior. "
               "Si aparece `awaiting_console`, hace falta aprobación local. "
               "Ante una desconexión consulta el estado antes de reintentar.", ""]
     for t in data["tools"]:
@@ -151,7 +154,9 @@ def markdown(data):
                   "- Parámetros · " + (", ".join(params) or "ninguno")]
         lines.extend("- En ejecución · " + note for note in t["runtime_conditions"])
         if t["confirmation_id"]:
-            lines.append("- Plan y confirmación con `confirmation_id`")
+            source = ("el `confirmation_id` de la nueva vista previa (`task_id`)"
+                      if t["name"] in HOST else "el `request_id` del plan")
+            lines.append("- Plan y confirmación: usa como `confirmation_id` " + source)
         if t["console_approval"]:
             lines.append("- Aprobación en consola · " + ", ".join(t["console_approval"]))
         lines += ["- Ejemplo sintético · `" + json.dumps(t["example"], ensure_ascii=False) + "`", ""]
