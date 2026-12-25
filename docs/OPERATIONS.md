@@ -91,7 +91,7 @@ Si se supera la cuota o la siguiente generación no cabe, el estado queda en `in
 
 ## Distribución y actualización
 
-DSM 0.12.5 se distribuye por el canal de GitHub. Para una instalación nueva usa la etiqueta `v0.12.5`. En una instalación gestionada, el canal de GitHub comprueba la rama `main` y el clásico consulta `releases/latest`. Esta última ruta se reserva para la publicación con manifiesto firmado y puede indicar una versión anterior.
+DSM 0.12.5 se distribuye por el canal de GitHub. Para una instalación nueva usa la etiqueta `v0.12.5`. En una instalación gestionada, el canal de GitHub comprueba la rama `main` y el clásico consulta `releases/latest`. Los archivos `manifest.json`, `manifest.json.sig` y `source.tar.gz` de compatibilidad corresponden a 0.12.2, la última versión con firma OpenPGP. Para instalar 0.12.5 desde el archivo de la publicación, descarga `debian-server-manager-0.12.5.tar.gz` y `SHA256SUMS` y comprueba la descarga con `sha256sum -c SHA256SUMS`.
 
 ### GitHub automático desde 0.12.4
 

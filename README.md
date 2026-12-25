@@ -2,11 +2,11 @@
 
 Consulta la salud de tu servidor Debian, revisa incidencias y administra servicios desde la consola o desde un cliente compatible con Model Context Protocol (MCP). Puedes empezar en local y conectar ChatGPT más adelante.
 
-[English](docs/en/README.md) · [Instalación y operación](docs/OPERATIONS.md) · [Catálogo MCP](docs/TOOLS.md) · [Permisos](docs/OPERATIONS.md#permisos-y-acceso-remoto) · [Migración](docs/MIGRATION.md) · [Contribuir con Codex](CONTRIBUTING.md)
+[English](docs/en/README.md) · [Instalación y operación](docs/OPERATIONS.md) · [Catálogo MCP](docs/TOOLS.md) · [Permisos](docs/OPERATIONS.md#permisos-y-acceso-remoto) · [Migración](docs/MIGRATION.md)
 
 **[Versión 0.12.5](https://github.com/betoxocampo/Debian-Server-Manager/releases/tag/v0.12.5) · Debian 13 amd64 · Python 3.13 · [MIT](LICENSE)**
 
-Para instalar esta versión usa la etiqueta `v0.12.5`. Si ya tienes DSM, consulta [cómo elegir el canal de actualización](docs/OPERATIONS.md#distribución-y-actualización). La ruta `releases/latest` se reserva para el canal clásico con firma OpenPGP.
+Para instalar esta versión usa la etiqueta `v0.12.5`. Si ya tienes DSM, consulta [cómo elegir el canal de actualización](docs/OPERATIONS.md#distribución-y-actualización). La publicación más reciente incluye el paquete de 0.12.5 y archivos de compatibilidad identificados como 0.12.2 para el canal clásico con firma OpenPGP.
 
 ## Cómo funciona
 
