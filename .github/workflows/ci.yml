@@ -27,7 +27,5 @@ jobs:
           python -m venv .venv
           .venv/bin/python -m pip install --only-binary=:all: --no-deps --require-hashes -r requirements.lock
           .venv/bin/python -m pip check
-      - name: Check generated MCP catalog
-        run: .venv/bin/python -m mcp_docs --check
       - name: Run regression suite
         run: .venv/bin/python -m unittest discover -s tests -v

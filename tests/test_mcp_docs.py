@@ -58,6 +58,9 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             docs.kind({"type": "unknown"})
 
+    def test_committed_catalog_is_current(self):
+        self.assertEqual(docs.generate(True), 0)
+
     def test_reproducible_and_check_read_only(self):
         with TemporaryDirectory(dir=docs.ROOT) as tmp, redirect_stdout(StringIO()):
             folder = Path(tmp)
