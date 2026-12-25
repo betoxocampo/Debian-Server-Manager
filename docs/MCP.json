@@ -1,0 +1,1724 @@
+{
+  "repository_version": "0.12.5",
+  "service_scopes": {
+    "codex": "admin:codex",
+    "debian": "admin:debian",
+    "minecraft": "admin:minecraft",
+    "noip": "admin:noip",
+    "tailscale": "admin:tailscale"
+  },
+  "tools": [
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "request_id": "<sintético>",
+        "service": "<sintético>"
+      },
+      "inferred_mode": "escritura",
+      "name": "admin_cancel_request",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [
+        {
+          "name": "request_id",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "service",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Cancela solo un plan pendiente. No detiene trabajos iniciados. Requiere el permiso del servicio.",
+      "read_only_hint": false,
+      "runtime_conditions": [
+        "scope del servicio según service"
+      ]
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "service": "<sintético>"
+      },
+      "inferred_mode": "lectura",
+      "name": "admin_recent_requests",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "service",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Recupera IDs y fases de las últimas 24 h por servicio, con resultados inciertos primero.",
+      "read_only_hint": true,
+      "runtime_conditions": [
+        "scope del servicio según service"
+      ]
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "request_id": "<sintético>"
+      },
+      "inferred_mode": "lectura",
+      "name": "admin_request_status",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [
+        {
+          "name": "request_id",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Consulta una solicitud por ID. Requiere también el alcance administrativo del servicio de la solicitud.",
+      "read_only_hint": true,
+      "runtime_conditions": [
+        "scope del servicio según solicitud"
+      ]
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "action": "<sintético>"
+      },
+      "inferred_mode": "escritura",
+      "name": "codex_admin",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "action",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Inicia Codex Remote Control.",
+      "read_only_hint": false,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": true,
+      "console_approval": [],
+      "destructive_hint": true,
+      "example": {
+        "action": "<sintético>"
+      },
+      "inferred_mode": "administrativa crítica",
+      "name": "codex_admin_critical",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "action",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "confirmation_id",
+          "required": false,
+          "type": "string | null"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Detiene o reinicia Codex Remote Control. Puede interrumpir sesiones activas.",
+      "read_only_hint": false,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "codex_capabilities",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "project",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "search",
+          "required": false,
+          "type": "string | null"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Consulta modelos y esfuerzos disponibles, cuota, proyectos locales y chats recientes por título.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "project": "<sintético>"
+      },
+      "inferred_mode": "lectura",
+      "name": "codex_chat_list",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "archived",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "name": "cursor",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "project",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "search",
+          "required": false,
+          "type": "string | null"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Lista chats personales y de DSM en un proyecto. Filtra títulos o consulta archivados.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "chat_id": "<sintético>",
+        "project": "<sintético>"
+      },
+      "inferred_mode": "lectura",
+      "name": "codex_chat_read",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "archived",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "name": "chat_id",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "cursor",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "project",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Lee los mensajes del usuario y las respuestas de Codex desde lo más reciente.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "project": "<sintético>"
+      },
+      "inferred_mode": "escritura",
+      "name": "codex_project_create",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "project",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Crea una carpeta privada en la raíz de proyectos por petición expresa y devuelve su ruta.",
+      "read_only_hint": false,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "codex_projects",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Lista proyectos visibles y sus estados Git, commits y número de cambios pendientes.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "codex_status",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Consulta versión y estado de la CLI, App Server Daemon y Remote Control.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "task_id": "<sintético>"
+      },
+      "inferred_mode": "escritura",
+      "name": "codex_task_cancel",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "task_id",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Cancela un plan de DSM o interrumpe solo su turno activo. No revierte archivos editados.",
+      "read_only_hint": false,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "task_id": "<sintético>"
+      },
+      "inferred_mode": "lectura",
+      "name": "codex_task_changes",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "task_id",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Consulta el diff acotado y las pruebas informadas por Codex. Puede faltar evidencia.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": true,
+      "console_approval": [
+        "host_admin"
+      ],
+      "destructive_hint": true,
+      "example": {
+        "prompt": "<sintético>",
+        "task_id": "<sintético>"
+      },
+      "inferred_mode": "administrativa crítica",
+      "name": "codex_task_continue",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "confirmation_id",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "effort",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "explicit_astra_override",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "name": "host_admin",
+          "required": false,
+          "type": "boolean | null"
+        },
+        {
+          "name": "model",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "prompt",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "task_id",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Continúa un trabajo terminado de DSM o añade indicaciones al turno activo sin cambiar su modelo.",
+      "read_only_hint": false,
+      "runtime_conditions": [
+        "host_admin exige todos los scopes administrativos y habilitación local"
+      ]
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "codex_task_list",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "project",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "search",
+          "required": false,
+          "type": "string | null"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Recupera encargos recientes de DSM por proyecto, con sus IDs y fases, sin exponer prompts.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": true,
+      "console_approval": [
+        "host_admin"
+      ],
+      "destructive_hint": true,
+      "example": {
+        "project": "<sintético>",
+        "prompt": "<sintético>"
+      },
+      "inferred_mode": "administrativa crítica",
+      "name": "codex_task_start",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "chat_id",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "confirmation_id",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "create_project",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "name": "effort",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "explicit_astra_override",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "name": "mode",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "model",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "project",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "prompt",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Prepara un encargo local. Sin chat abre hilo nuevo, con chat toma su contexto en una rama.",
+      "read_only_hint": false,
+      "runtime_conditions": [
+        "host_admin exige todos los scopes administrativos y habilitación local"
+      ]
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "task_id": "<sintético>"
+      },
+      "inferred_mode": "lectura",
+      "name": "codex_task_status",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "task_id",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Consulta progreso, modelo, uso, duración y respuesta final. No repitas trabajos inciertos.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "action": "<sintético>"
+      },
+      "inferred_mode": "escritura",
+      "name": "debian_admin",
+      "oauth_scopes": [
+        "read:server",
+        "admin:debian"
+      ],
+      "parameters": [
+        {
+          "name": "action",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "monitor",
+          "required": false,
+          "type": "string | null"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Actualiza índices sin instalar paquetes o recupera monitorización de Debian.",
+      "read_only_hint": false,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": true,
+      "console_approval": [
+        "apt_upgrade",
+        "poweroff"
+      ],
+      "destructive_hint": true,
+      "example": {
+        "action": "<sintético>"
+      },
+      "inferred_mode": "administrativa crítica",
+      "name": "debian_admin_critical",
+      "oauth_scopes": [
+        "read:server",
+        "admin:debian"
+      ],
+      "parameters": [
+        {
+          "name": "action",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "confirmation_id",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "duration_minutes",
+          "required": false,
+          "type": "integer | null"
+        },
+        {
+          "name": "packages",
+          "required": false,
+          "type": "array<string> | null"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Actualiza paquetes, reinicia, apaga o suspende Debian con despertar automático.",
+      "read_only_hint": false,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "debian_health",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Consulta arranque y kernel, avisos de reinicio, unidades, temporizadores, fallos, inodos y presión de recursos.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "debian_incidents",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [
+        {
+          "name": "boot",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Muestra avisos y errores clasificados del kernel y servicios permitidos del arranque actual o anterior.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "debian_maintenance",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Revisa dpkg, simula APT y consulta trabajos y reinicio pendiente sin cambiar el host.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "service": "<sintético>"
+      },
+      "inferred_mode": "lectura",
+      "name": "debian_service",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [
+        {
+          "name": "service",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Consulta estado systemd, código de salida y reinicios del servicio seleccionado.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "service": "<sintético>"
+      },
+      "inferred_mode": "lectura",
+      "name": "debian_service_events",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "service",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Consulta eventos clasificados de journald para un servicio permitido.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "debian_timers",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Lista tareas programadas con temporizadores de systemd.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "debian_updates",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Simula las actualizaciones APT con los índices locales y muestra sus fechas.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "player": "<sintético>"
+      },
+      "inferred_mode": "lectura",
+      "name": "minecraft_access",
+      "oauth_scopes": [
+        "read:server",
+        "admin:minecraft"
+      ],
+      "parameters": [
+        {
+          "name": "player",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Comprueba por nombre exacto la lista de invitados y los vetos guardados de Paper.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "action": "<sintético>"
+      },
+      "inferred_mode": "escritura",
+      "name": "minecraft_admin",
+      "oauth_scopes": [
+        "read:server",
+        "admin:minecraft"
+      ],
+      "parameters": [
+        {
+          "name": "action",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "message",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "name",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "player",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "reason",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "retry_key",
+          "required": false,
+          "type": "string | null"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Inicia Paper, guarda el mundo en vivo, gestiona jugadores y anuncios.",
+      "read_only_hint": false,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": true,
+      "console_approval": [
+        "restore"
+      ],
+      "destructive_hint": true,
+      "example": {
+        "action": "<sintético>"
+      },
+      "inferred_mode": "administrativa crítica",
+      "name": "minecraft_admin_critical",
+      "oauth_scopes": [
+        "read:server",
+        "admin:minecraft"
+      ],
+      "parameters": [
+        {
+          "name": "action",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "confirmation_id",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "name",
+          "required": false,
+          "type": "string | null"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Detiene o reinicia Paper, crea un respaldo o restaura un mundo. Restore exige nombre exacto y aprobación en consola.",
+      "read_only_hint": false,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "minecraft_backups",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Lista respaldos del mundo y su verificación registrada.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "action": "<sintético>",
+        "player": "<sintético>"
+      },
+      "inferred_mode": "escritura",
+      "name": "minecraft_effect",
+      "oauth_scopes": [
+        "read:server",
+        "admin:minecraft"
+      ],
+      "parameters": [
+        {
+          "name": "action",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "category",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "forward",
+          "required": false,
+          "type": "number | null"
+        },
+        {
+          "name": "left",
+          "required": false,
+          "type": "number | null"
+        },
+        {
+          "name": "message",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "particle",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "pitch",
+          "required": false,
+          "type": "number | null"
+        },
+        {
+          "name": "player",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "retry_key",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "sound",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "up",
+          "required": false,
+          "type": "number | null"
+        },
+        {
+          "name": "volume",
+          "required": false,
+          "type": "number | null"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Envía un efecto a un único jugador conectado por nombre exacto, incluido el prefijo de Floodgate.",
+      "read_only_hint": false,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "minecraft_events",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [
+        {
+          "name": "lines",
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Consulta eventos clasificados del registro reciente de Paper.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "minecraft_list_sounds",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "prefix",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "query",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Busca IDs de Paper por fragmento y prefijo. Usa next_offset para continuar.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "minecraft_readiness",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Resume Paper, ocupación, eventos, disco y recuperación local y externa. Es diagnóstico, no autorización.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "minecraft_server",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Consulta estado de Paper, disponibilidad Java, jugadores, métricas y versión cuando estén disponibles.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "escritura",
+      "name": "minecraft_title",
+      "oauth_scopes": [
+        "read:server",
+        "admin:minecraft"
+      ],
+      "parameters": [
+        {
+          "name": "action",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "bold",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "name": "color",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "duration",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "fade_in",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "fade_out",
+          "required": false,
+          "type": "number"
+        },
+        {
+          "name": "italic",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "name": "location",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "players",
+          "required": false,
+          "type": "array<string> | null"
+        },
+        {
+          "name": "retry_key",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "strikethrough",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "name": "subtitle",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "subtitle_color",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "text",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "underlined",
+          "required": false,
+          "type": "boolean"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Muestra o borra títulos de Minecraft para todos o jugadores concretos. Admite subtítulo, color y estilo.",
+      "read_only_hint": false,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "name": "<sintético>"
+      },
+      "inferred_mode": "lectura",
+      "name": "minecraft_verify_backup",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Consulta el resultado de la verificación local registrada para un respaldo.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "action": "<sintético>"
+      },
+      "inferred_mode": "escritura",
+      "name": "noip_admin",
+      "oauth_scopes": [
+        "read:server",
+        "admin:noip"
+      ],
+      "parameters": [
+        {
+          "name": "action",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Actualiza el DNS ya configurado o inicia el cliente DUC.",
+      "read_only_hint": false,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": true,
+      "console_approval": [],
+      "destructive_hint": true,
+      "example": {
+        "action": "<sintético>"
+      },
+      "inferred_mode": "administrativa crítica",
+      "name": "noip_admin_critical",
+      "oauth_scopes": [
+        "read:server",
+        "admin:noip"
+      ],
+      "parameters": [
+        {
+          "name": "action",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "confirmation_id",
+          "required": false,
+          "type": "string | null"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Detiene o reinicia el cliente DUC de No-IP.",
+      "read_only_hint": false,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "noip_status",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Comprueba No-IP DUC y compara la IP pública con DNS de los hostnames configurados.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "openai_tunnel_status",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "limited",
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Consulta el servicio del túnel, su versión y la disponibilidad de sus componentes.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "server_dashboard",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Devuelve métricas y servicios para tablas e indicadores. Grafica history por sampled_at con los porcentajes de CPU y RAM.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "server_info",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "limited",
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Describe el MCP, la identidad de la sesión y los permisos OAuth concedidos.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "system_connectivity",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Consulta rutas por defecto e interfaces de salida del host.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "system_disks",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Lista discos, particiones, capacidad y disponibilidad de SMART.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "system_network",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Consulta interfaces, enlace, rutas IPv4/IPv6, latencia local, historial y evidencia externa registrada.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "system_power",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Consulta alimentación, batería, CPU, sensores y estado energético de la GPU.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "system_processes",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Lista procesos y consumo con CPU media desde que se inició cada proceso.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "system_security",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Consulta filtrado efectivo, sockets, SSH, Tailscale, versiones, parches y eventos clasificados.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "system_status",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Consulta CPU y núcleos, RAM, swap, temperaturas, frecuencia, carga, uptime y red.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "system_storage_health",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Consulta SMART detallado, su evolución y el estado de los respaldos.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "action": "<sintético>"
+      },
+      "inferred_mode": "escritura",
+      "name": "tailscale_admin",
+      "oauth_scopes": [
+        "read:server",
+        "admin:tailscale"
+      ],
+      "parameters": [
+        {
+          "name": "action",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Inicia tailscaled.",
+      "read_only_hint": false,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": true,
+      "console_approval": [
+        "stop"
+      ],
+      "destructive_hint": true,
+      "example": {
+        "action": "<sintético>"
+      },
+      "inferred_mode": "administrativa crítica",
+      "name": "tailscale_admin_critical",
+      "oauth_scopes": [
+        "read:server",
+        "admin:tailscale"
+      ],
+      "parameters": [
+        {
+          "name": "action",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "confirmation_id",
+          "required": false,
+          "type": "string | null"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Detiene o reinicia tailscaled. Puede cortar la conexión de la tailnet.",
+      "read_only_hint": false,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "peer": "<sintético>"
+      },
+      "inferred_mode": "lectura",
+      "name": "tailscale_ping",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [
+        {
+          "name": "peer",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Mide latencia y tipo de ruta a un dispositivo conocido de tailnet.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "tailscale_status",
+      "oauth_scopes": [
+        "read:server"
+      ],
+      "parameters": [],
+      "profiles": [
+        "private",
+        "oauth",
+        "admin"
+      ],
+      "purpose": "Consulta autenticación operativa, IP local, dispositivos y estado de Tailscale.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    }
+  ]
+}

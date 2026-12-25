@@ -2,7 +2,7 @@
 
 Consulta la salud de tu servidor Debian, revisa incidencias y administra servicios desde la consola o desde un cliente compatible con Model Context Protocol (MCP). Puedes empezar en local y conectar ChatGPT más adelante.
 
-[English](docs/en/README.md) · [Instalación y operación](docs/OPERATIONS.md) · [Catálogo MCP](docs/TOOLS.md) · [Permisos](docs/OPERATIONS.md#permisos-y-acceso-remoto) · [Migración](docs/MIGRATION.md)
+[English](docs/en/README.md) · [Instalación y operación](docs/OPERATIONS.md) · [Guía MCP](docs/TOOLS.md) · [Catálogo generado](docs/MCP.md) · [JSON](docs/MCP.json) · [Permisos](docs/OPERATIONS.md#permisos-y-acceso-remoto) · [Migración](docs/MIGRATION.md)
 
 **[Versión 0.12.5](https://github.com/betoxocampo/Debian-Server-Manager/releases/tag/v0.12.5) · Debian 13 amd64 · Python 3.13 · [MIT](LICENSE)**
 
