@@ -2,6 +2,19 @@
 
 La versión 0.12.5 admite hasta 55 herramientas con todas las integraciones activas y administración OAuth. El modo limitado expone `server_info` y `openai_tunnel_status`. El modo privado y OAuth de lectura ofrecen hasta 29 consultas. Revisa `server_info.tools` en cada instalación. El estado del túnel puede ser `disabled`. Los resultados estructurados se devuelven en `structuredContent`.
 
+## Mantener el catálogo automático
+
+Para agentes y colaboradores, desde la raíz del repositorio con Python 3.13 y el entorno de CI de `requirements.lock` preparado, ejecuta lo siguiente.
+
+```sh
+.venv/bin/python -m mcp_docs
+.venv/bin/python -m mcp_docs --check
+```
+
+Revisa y entrega juntos [Markdown](MCP.md) y [JSON](MCP.json). El segundo comando compara ambos archivos byte a byte sin escribir. El generador usa `create_server` y `list_tools` en memoria con identidad ficticia. No requiere acceso al MCP instalado. Solo publica un resumen del esquema, sin valores predeterminados ni resultados. Revisa que las descripciones sean públicas.
+
+Si cambian los permisos, contrasta `DYNAMIC` y `HOST` en [el generador](../mcp_docs.py) con `mcp/administration.py`, `mcp/codex.py` y `admin/broker.py` de `debian_manager`. Estas condiciones y la explicación del flujo de aprobación se mantienen a mano. Las acciones con aprobación local por servicio se calculan con `Operation.console_approval` de `admin/policy.py`. Un cambio interno sin efecto en los metadatos puede requerir revisión aunque pase CI.
+
 ## Monitorización
 
 | Herramienta | Consulta disponible |
