@@ -91,9 +91,13 @@ Si se supera la cuota o la siguiente generación no cabe, el estado queda en `in
 
 ## Distribución y actualización
 
+DSM 0.12.5 se distribuye por el canal de GitHub. Para una instalación nueva usa la etiqueta `v0.12.5`. En una instalación gestionada, el canal de GitHub comprueba la rama `main` y el clásico consulta `releases/latest`. Esta última ruta se reserva para la publicación con manifiesto firmado y puede indicar una versión anterior.
+
 ### GitHub automático desde 0.12.4
 
-En `[updates]` configura `repository = "betoxocampo/Debian-Server-Manager"`, `check_daily = true` y `github_auto = true`. Aplica el TOML revisado con `dsm configure`. Las instalaciones anteriores mantienen su canal hasta que se habilite esta opción. Para la transición inicial usa una copia de confianza de 0.12.4 bajo control de root, contrastada con el commit revisado e integrado. Ejecuta desde allí `sudo python3 -IB ./dsm.py update --github --dry-run` y después el mismo comando sin `--dry-run`. Configura el modo automático tras activar la versión nueva.
+En `[updates]` configura `repository = "betoxocampo/Debian-Server-Manager"`. Para aplicar versiones a diario habilita `check_daily = true` y `github_auto = true`. Revisa el TOML y aplícalo con `dsm configure`. Si solo quieres actualizar una vez por GitHub desde DSM 0.12.4 o superior, usa `sudo dsm update --github --dry-run` y después `sudo dsm update --github`. El uso puntual de `--github` conserva la configuración del temporizador.
+
+Si la versión instalada aún no reconoce `--github`, configura primero el repositorio oficial con el gestor instalado. Usa una copia de confianza de 0.12.5 bajo control de root, contrastada con el commit revisado e integrado. Ejecuta desde allí `sudo python3 -IB ./dsm.py update --github --dry-run` y después el mismo comando sin `--dry-run`. Configura el modo automático tras activar la versión nueva.
 
 El temporizador diario inicia una unidad transitoria independiente. Consulta `journalctl -u dsm-github-apply.service` y `sudo dsm doctor`. La actualización puede reiniciar los componentes de DSM. Conserva las exclusiones de tareas, el TOML, las instantáneas y el límite contra retrocesos. Los trabajadores externos de respaldo siguen bajo gestión separada. Cada `sudo dsm rollback` revierte una transacción, incluida una configuración posterior al cambio de versión.
 
@@ -114,11 +118,11 @@ sudo dsm update
 sudo dsm doctor
 ```
 
-En `sudo dsm doctor`, `update_repository_configured` indica si hay un repositorio y `update_keyring` informa del estado local del llavero. Para obtener `updates_configured=true` se necesitan ambos. El llavero debe ser un archivo regular no vacío de root, sin permisos de escritura para grupo u otros. El diagnóstico local no comprueba la identidad de la clave ni la disponibilidad de una publicación.
+En `sudo dsm doctor`, `update_repository_configured` indica si hay un repositorio y `update_keyring` informa del estado local del llavero. El canal clásico requiere ambos para indicar `updates_configured=true`. El modo automático de GitHub prescinde del llavero. Para el canal clásico, usa un archivo regular no vacío de root, sin permisos de escritura para grupo u otros. El diagnóstico local no comprueba la identidad de la clave ni la disponibilidad de una publicación.
 
 `--check` autentica el manifiesto. `--dry-run` verifica y extrae una versión nueva en almacenamiento temporal, comprueba el host y enumera archivos gestionados. La actualización completa conserva los bytes del TOML y registra la transacción. Se comprueban firma con sqv, compatibilidad, vencimiento, versión, límites, tamaño y SHA-256. El entorno usa ruedas fijadas por hash. La descarga se ejecuta sin privilegios y la instalación de dependencias se realiza sin índice. Revisa el resultado mediante `journalctl -u dsm-update-check.service`.
 
-Después de una reversión, la versión más alta aceptada sigue siendo el límite contra retrocesos. Publica un número superior para distribuir una corrección. Un cambio de esquema incompatible exige primero una versión de transición. DSM 0.12.4 admite el esquema 1. No edites archivos instalados para saltarte los controles.
+Después de una reversión, la versión más alta aceptada sigue siendo el límite contra retrocesos. Publica un número superior para distribuir una corrección. Un cambio de esquema incompatible exige primero una versión de transición. DSM 0.12.5 admite el esquema 1. No edites archivos instalados para saltarte los controles.
 
 Las actualizaciones se excluyen entre sí desde la descarga. Los cambios administrativos se bloquean durante la preparación y activación. Modificar únicamente los ajustes de consulta de versiones no requiere reiniciar el MCP. Una interrupción antes de crear la marca de preparación puede dejar un directorio `.preparing-*` que no bloquea el reintento. Si queda un árbol parcial con marca y nombre de versión, el siguiente intento lo aparta en un subdirectorio con prefijo `.retained-` dentro de `releases`. No se purga de forma automática. Revisa el espacio libre y las referencias de recuperación antes de limpiar versiones.
 

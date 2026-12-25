@@ -1,6 +1,6 @@
 # Herramientas MCP
 
-La versión 0.12.2 admite hasta 55 herramientas con todas las integraciones activas y administración OAuth. El modo limitado expone `server_info` y `openai_tunnel_status`. El modo privado y OAuth de lectura ofrecen hasta 29 consultas. Revisa `server_info.tools` en cada instalación. El estado del túnel puede ser `disabled`. Los resultados estructurados se devuelven en `structuredContent`.
+La versión 0.12.5 admite hasta 55 herramientas con todas las integraciones activas y administración OAuth. El modo limitado expone `server_info` y `openai_tunnel_status`. El modo privado y OAuth de lectura ofrecen hasta 29 consultas. Revisa `server_info.tools` en cada instalación. El estado del túnel puede ser `disabled`. Los resultados estructurados se devuelven en `structuredContent`.
 
 ## Monitorización
 

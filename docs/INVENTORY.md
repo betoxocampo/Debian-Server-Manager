@@ -9,7 +9,7 @@
 | `admin/` | Consola, broker de operaciones permitidas, validación, solicitudes persistentes y suspensión opcional |
 | `security/` | Autenticación OAuth, vinculación al propietario y aprobaciones locales |
 | `config/` y `core/` | Configuración TOML tipada, validadores y utilidades de procesos |
-| `lifecycle/` | Instalación, inventario, detección de la versión antigua, entorno, archivos, transacciones y fuentes firmadas |
+| `lifecycle/` | Instalación, inventario, detección de la versión antigua, entorno, transacciones y actualizaciones desde GitHub o mediante manifiesto firmado |
 | `deploy/` | Lanzadores, unidades y componentes opcionales. Solo los nombres seleccionados por `lifecycle.host.render` se aplican al servidor |
 | `config/` en la raíz | Ejemplos públicos sin credenciales |
 | `tests/` | Pruebas de regresión, protocolo y transacciones. Los pilotos de laboratorio son optativos |

@@ -5,10 +5,11 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import tomllib
 import unittest
 from unittest.mock import patch
 
-from debian_manager import server
+from debian_manager import __version__, server
 from debian_manager.config.settings import Settings, parse
 from debian_manager.lifecycle.provision import stage_paper
 from debian_manager.security.oauth import OAuthConfig
@@ -18,6 +19,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class DistributionTests(unittest.TestCase):
+    def test_release_version_matches_package_and_documentation(self):
+        metadata = tomllib.loads((ROOT / "pyproject.toml").read_text())
+        self.assertEqual(metadata["project"]["version"], __version__)
+        for path in ("README.md", "docs/en/README.md", "docs/TOOLS.md", "docs/CHANGELOG.md"):
+            with self.subTest(path=path):
+                first = re.search(r"\b\d+\.\d+\.\d+\b", (ROOT / path).read_text())
+                self.assertIsNotNone(first)
+                self.assertEqual(first[0], __version__)
+
     def test_public_material(self):
         blocked = re.compile(
             r"-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{35,}"

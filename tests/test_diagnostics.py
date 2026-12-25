@@ -63,6 +63,26 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertNotIn("player", observations["observations"][0])
         self.assertEqual(network.public_observations({})["status"], "not_verified")
 
+    def test_smart_inconsistent_temperature_uses_plain_celsius_only(self):
+        row = {"id": 194, "name": "Temperature_Celsius", "raw": {"value": 33, "string": "33"}}
+        temp = {"current": 0, "power_cycle_min": 28}
+        sample = {"temperature": temp, "ata_smart_attributes": {"table": [row]}}
+        self.assertEqual(storage_health.smart_details(sample, 64)["temperature_celsius"], 33)
+        for raw in (True, 65569, 255, "33", None):
+            with self.subTest(raw=raw):
+                row["raw"]["value"] = raw
+                self.assertIsNone(storage_health.smart_details(sample, 0)["temperature_celsius"])
+        row["raw"]["value"] = 33
+        row["name"] = "Vendor_Specific"
+        self.assertIsNone(storage_health.smart_details(sample, 0)["temperature_celsius"])
+
+    def test_smart_preserves_consistent_readings_including_zero(self):
+        sample = {"ata_smart_attributes": {"table": [
+            {"id": 194, "name": "Temperature_Celsius", "raw": {"value": 33}}]}}
+        for current in (0, 29, -2):
+            sample["temperature"] = {"current": current, "power_cycle_min": -3}
+            self.assertEqual(storage_health.smart_details(sample, 0)["temperature_celsius"], current)
+
     def test_smart_ata_error_is_preserved_when_health_passes(self):
         sample = {
             "serial_number": "private", "wwn": {"id": 123}, "smart_status": {"passed": True},

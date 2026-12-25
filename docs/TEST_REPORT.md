@@ -1,4 +1,19 @@
-# Pruebas de Debian Server Manager 0.12.2
+# Pruebas de Debian Server Manager
+
+## DSM 0.12.5
+
+El 25 de diciembre de 2026 se ejecutaron **193 pruebas** con éxito en Debian 13 amd64 y Python 3.13. Las 29 dependencias se instalaron en un entorno nuevo con los hashes de `requirements.lock`. `pip check` terminó sin conflictos. La suite se ejecutó sin privilegios, con el código de solo lectura, red privada y sockets limitados a Unix.
+
+| Comprobación | Resultado |
+| --- | --- |
+| Actualización y reversión | Con los árboles de 0.12.4 y 0.12.5, el gestor activó ambas versiones en orden y restauró la primera. Se contrastaron los inventarios SHA-256 y los bytes de la configuración. Se simularon el host y los servicios. |
+| SMART | Una lectura por debajo del mínimo del ciclo usa el atributo de temperatura en grados Celsius si es válido. Se conserva un cero coherente y se rechazan contadores empaquetados. |
+| Túnel | El script invocado directamente consulta la unidad. Con el cliente local inaccesible, el estado HTTP y el informe de seguridad siguen disponibles. |
+| Distribución | Se comprueban la versión documentada, los enlaces locales, el inventario de ejecución y el flujo de CI fijado. Las pruebas del canal GitHub usan respuestas simuladas. |
+
+La extracción de un respaldo verifica archivos y estructura. Para comprobar el arranque y la compatibilidad del mundo se necesita un ensayo independiente, como el de la [migración a Paper 26.4.1](PAPER-26.4.1.md). La suite no cubre un corte eléctrico real ni una instalación limpia en otro equipo.
+
+## Evidencia histórica de DSM 0.12.2
 
 | Comprobación | Resultado |
 | --- | --- |

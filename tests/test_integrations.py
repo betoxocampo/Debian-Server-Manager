@@ -55,6 +55,15 @@ class IntegrationTests(unittest.TestCase):
                 result = status.codex_projects()
         self.assertEqual(result, {'available': True, 'projects': [{'path': '/tmp/project', 'trust_level': 'trusted'}]})
 
+    def test_tunnel_readiness_survives_inaccessible_client(self):
+        with (patch.object(tunnel, "urlopen") as opener, patch.object(tunnel, "_version") as version,
+              patch.object(tunnel.os, "access", return_value=False)):
+            response = opener.return_value.__enter__.return_value
+            response.status = 200
+            response.read.return_value = b"ready"
+            self.assertEqual(tunnel.tunnel_status(), {"available": True, "ready": True})
+            version.assert_not_called()
+
     def test_tunnel_never_returns_body(self):
         class Response:
             status = 200

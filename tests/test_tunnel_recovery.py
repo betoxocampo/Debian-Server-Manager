@@ -1,3 +1,4 @@
+import runpy
 import tempfile
 import unittest
 from pathlib import Path
@@ -52,6 +53,16 @@ class RecoveryReasonTests(unittest.TestCase):
         self.assertIsNotNone(recovery.recovery_reason(
             health(state="polling", failures=0, current_poll_age_seconds=181),
         ))
+
+
+class RecoveryScriptTests(unittest.TestCase):
+    def test_direct_execution_checks_service_without_starting_it(self):
+        with patch("subprocess.check_output", return_value="ActiveState=inactive\nInvocationID=\n") as command:
+            runpy.run_path(recovery.__file__, run_name="__main__")
+        command.assert_called_once_with(
+            ["/usr/bin/systemctl", "show", "-p", "ActiveState", "-p", "InvocationID", recovery.TUNNEL],
+            text=True, timeout=4,
+        )
 
 
 class RecoveryActionTests(unittest.TestCase):
