@@ -58,6 +58,22 @@ class CatalogTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             docs.kind({"type": "unknown"})
 
+    def test_confirmation_id_sources(self):
+        markdown = docs.markdown(self.data)
+        codex = {"codex_task_start", "codex_task_continue"}
+        planned = {name for name, t in self.entries.items() if t["confirmation_id"]}
+        self.assertTrue(codex <= planned)
+        self.assertIn("no reutilices el ID del trabajo anterior", markdown)
+        for name in planned:
+            section = markdown.split(f"## `{name}`\n", 1)[1].split("\n## ", 1)[0]
+            with self.subTest(name=name):
+                if name in codex:
+                    self.assertIn("el `confirmation_id` de la nueva vista previa (`task_id`)", section)
+                    self.assertNotIn("el `request_id` del plan", section)
+                else:
+                    self.assertIn("el `request_id` del plan", section)
+                    self.assertNotIn("de la nueva vista previa (`task_id`)", section)
+
     def test_committed_catalog_is_current(self):
         self.assertEqual(docs.generate(True), 0)
 
