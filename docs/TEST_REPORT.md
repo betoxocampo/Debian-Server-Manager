@@ -70,6 +70,6 @@ Faltan una instalación limpia en otra máquina, la retirada de unidades reales 
 
 ## Validación de cambios
 
-La [CI](../.github/workflows/ci.yml) ejecuta la suite en Ubuntu con Python 3.13 y los paquetes fijados. La prueba de versión sin marcador crea el directorio simulado con modo 0700 para ejercitar el rechazo por falta de marcador incluso con umask 0002. La comprobación del índice Git se ejecuta por separado antes de publicar. Consulta el [flujo de revisión](../CONTRIBUTING.md). Una ejecución en GitHub no acredita la instalación en Debian.
+La [CI](../.github/workflows/ci.yml) ejecuta la suite en Ubuntu con Python 3.13 y los paquetes fijados. La prueba de versión sin marcador crea el directorio simulado con modo 0700 para ejercitar el rechazo por falta de marcador incluso con umask 0002. La comprobación del índice Git se ejecuta por separado antes de publicar. Una ejecución en GitHub no acredita la instalación en Debian.
 
 En GitHub Actions, [DSM checks en `main` para `c5c4378`](https://github.com/betoxocampo/Debian-Server-Manager/actions/runs/50637040409) ejecutó 171 pruebas con éxito. La [CI del PR #3](https://github.com/betoxocampo/Debian-Server-Manager/actions/runs/50637781959) ejecutó 174. Las tres pruebas adicionales se incorporaron a `main` en `454ee21`; este cambio sólo agregó pruebas y no forma parte del árbol de la publicación `v0.12.2`.

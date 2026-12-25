@@ -26,7 +26,7 @@ Ask “How is my server doing?” or “Which Debian updates are available?” w
 
 Version 0.12.5 uses the reviewed GitHub channel. With DSM 0.12.4 or later, set `updates.repository` to `betoxocampo/Debian-Server-Manager` and run `sudo dsm update --github --dry-run` before `sudo dsm update --github`. For daily installation, enable both `updates.check_daily` and `updates.github_auto` in the reviewed configuration. See [operations](../OPERATIONS.md#distribución-y-actualización) for the initial transition. GitHub verifies the commit and DSM checks the review, CI runs and SHA-256 inventory.
 
-The classic channel uses `releases/latest` and a separately trusted OpenPGP certificate. Its daily timer only checks for signed releases. The v0.12.5 source archive cannot be used as a signed update.
+The classic channel uses `releases/latest` and a separately trusted OpenPGP certificate. Its daily timer only checks for signed releases. The signed compatibility files in this release serve v0.12.2. For v0.12.5, use the GitHub channel or the versioned source archive.
 
 Use `sudo dsm recover` for a pending activation and `sudo dsm rollback` for the previous release or settings. Back up external credentials, databases, services and worlds separately. `sudo dsm backup` only snapshots managed files. For legacy 0.11.0, test a verified restore first, review `sudo ./install.sh --adopt --dry-run` and obtain explicit approval for any production change.
 
@@ -41,7 +41,3 @@ In `sudo dsm doctor`, `updates_configured` requires a repository and either GitH
 ## Operational limits
 
 DSM checks the previous release, environment and snapshot metadata before rollback. Failed staging directories are retained for manual review. Administrative changes are blocked during recovery. Local Paper backup and restore refuse to stop the game if players are present or occupancy cannot be verified. The upgrade path from the unpublished 0.12.0 prototype has not been validated. Use a fresh lab environment or the documented 0.11.0 adoption procedure.
-
-## Contributing
-
-Use one branch per task and a separate Git worktree for concurrent chats. Follow the [contribution guide](../../CONTRIBUTING.md) and [isolated test procedure](../TEST_REPORT.md). Run `python3 .github/check_public.py` against the staged files before committing. Review the diff and the latest **DSM checks** and Codex review on the pull request. Merging requires owner approval. Deployment is a separate, explicitly authorized operation using verified backups and the reviewed GitHub channel or a signed release. Revert a squash commit through another pull request.
