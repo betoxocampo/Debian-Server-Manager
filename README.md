@@ -4,7 +4,9 @@ Consulta la salud de tu servidor Debian, revisa incidencias y administra servici
 
 [English](docs/en/README.md) · [Instalación y operación](docs/OPERATIONS.md) · [Catálogo MCP](docs/TOOLS.md) · [Permisos](docs/OPERATIONS.md#permisos-y-acceso-remoto) · [Migración](docs/MIGRATION.md) · [Contribuir con Codex](CONTRIBUTING.md)
 
-**Versión 0.12.4 · Debian 13 amd64 · Python 3.13 · [MIT](LICENSE)**
+**[Versión 0.12.5](https://github.com/betoxocampo/Debian-Server-Manager/releases/tag/v0.12.5) · Debian 13 amd64 · Python 3.13 · [MIT](LICENSE)**
+
+Para instalar esta versión usa la etiqueta `v0.12.5`. Si ya tienes DSM, consulta [cómo elegir el canal de actualización](docs/OPERATIONS.md#distribución-y-actualización). La ruta `releases/latest` se reserva para el canal clásico con firma OpenPGP.
 
 ## Cómo funciona
 
@@ -29,9 +31,10 @@ El túnel, OAuth, Codex, Minecraft con Paper, No-IP, Tailscale y los respaldos e
 
 Se requiere Debian 13 amd64 con systemd, Python 3.13 y al menos 512 MiB libres en `/opt` para la comprobación inicial. Reserva espacio adicional para versiones y copias. Si ya utilizas DSM 0.11.0, sigue la [guía de migración](docs/MIGRATION.md).
 
-Para una instalación nueva, empieza en una máquina de prueba. Verifica la procedencia del código y comprueba que nadie más pueda modificarlo antes de ejecutar el instalador como administrador.
+Para una instalación nueva, empieza en una máquina de prueba con Git. Verifica la procedencia del código y comprueba que nadie más pueda modificarlo antes de ejecutar el instalador como administrador.
 
 ```sh
+git clone --branch v0.12.5 --depth 1 https://github.com/betoxocampo/Debian-Server-Manager.git debian-server-manager
 cd debian-server-manager
 sudo apt install python3.13-venv ca-certificates curl sqv util-linux
 sudo ./install.sh --dry-run
@@ -42,7 +45,7 @@ sudo dsm status
 
 El modo inicial `limited` solo ofrece identificación y estado del túnel. Para habilitar más consultas, sigue los [pasos de configuración](docs/OPERATIONS.md#configuración-duradera) y elige `private` para clientes locales de confianza u `oauth` para acceso autenticado. Consulta el [ejemplo TOML](config/config.example.toml) para ver las opciones.
 
-Se verificó la migración de 0.11.0 a 0.12.1 en Debian y se ensayó la actualización a 0.12.2 en un entorno aislado. Quedan por validar en otro equipo la instalación limpia, la actualización mediante una publicación firmada de DSM y la recuperación tras un corte de energía. Consulta el [alcance de las pruebas](docs/TEST_REPORT.md).
+Se ensayó la actualización de 0.12.4 a 0.12.5 y su reversión en un entorno aislado con servicios simulados. Consulta el [informe de pruebas](docs/TEST_REPORT.md) para conocer la cobertura y los límites.
 
 ## Qué puedes pedir
 
@@ -63,6 +66,6 @@ La disponibilidad depende de la instalación y los permisos. Consulta `server_in
 
 El [modo automático de GitHub](docs/OPERATIONS.md#distribución-y-actualización) permite instalar versiones revisadas con CI y SHA-256 sin administrar claves. Se activa con `github_auto = true` en el repositorio oficial. El canal clásico conserva la consulta diaria. `sudo dsm recover` trata una activación interrumpida y `sudo dsm rollback` recupera la versión o configuración anterior. Las instantáneas de DSM excluyen los mundos y las credenciales de otros servicios.
 
-El [laboratorio de recuperación de Minecraft](tests/labs/minecraft-recovery/README.md) comprueba la coherencia de la evidencia con datos ficticios. No restaura mundos ni autoriza reinicios.
+La [guía de migración a Paper 26.4.1](docs/PAPER-26.4.1.md) describe el ensayo y la recuperación con Geyser, Floodgate y ViaVersion. El [laboratorio de recuperación](tests/labs/minecraft-recovery/README.md) comprueba la evidencia con datos ficticios. No restaura mundos ni autoriza reinicios.
 
 [Arquitectura](docs/INVENTORY.md) · [Cambios y límites](docs/CHANGELOG.md) · [Pruebas](docs/TEST_REPORT.md) · [Recuperación de OneDrive](docs/RECUPERACION-ONEDRIVE.md) · [Licencia MIT](LICENSE)

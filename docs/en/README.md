@@ -1,10 +1,10 @@
 # Debian Server Manager
 
-DSM exposes Debian telemetry and scoped operations through MCP. Start locally and enable Paper, No-IP, Tailscale, external backup reporting, Codex or a protected tunnel individually. Version 0.12.4 requires Debian 13 amd64 with systemd and Python 3.13.
+DSM exposes Debian telemetry and scoped operations through MCP. Start locally and enable Paper, No-IP, Tailscale, external backup reporting, Codex or a protected tunnel individually. Version 0.12.5 requires Debian 13 amd64 with systemd and Python 3.13.
 
 ## Try it on a clean test machine
 
-The 0.11.0 to 0.12.1 migration was verified on Debian 13. The upgrade to 0.12.2 and rollback were exercised with simulated services, transport and signature verification. A clean installation, a signed DSM release upgrade and recovery after power loss still need testing in a disposable VM. The [test report](../TEST_REPORT.md) distinguishes local checks from end-to-end verification.
+Use [v0.12.5](https://github.com/betoxocampo/Debian-Server-Manager/releases/tag/v0.12.5) for this release. The upgrade from 0.12.4 and rollback were exercised with simulated services. See the [test report](../TEST_REPORT.md) for scope and limitations.
 
 Verify the local source and its origin before granting root access. Protect the checkout from other writers. The bootstrap trusts the local tree. Allow at least 512 MiB free in `/opt` for the initial check and reserve more space for releases and data.
 
@@ -24,7 +24,9 @@ Ask “How is my server doing?” or “Which Debian updates are available?” w
 
 ## Releases and recovery
 
-Pin the publishing certificate independently in `/etc/debian-server-manager/trust/release.pgp`, set `updates.repository` to the public owner/repository and use `sudo dsm update --check`. Daily checks only report. Run `sudo dsm update` to install. Verify the result with `sudo dsm doctor`. Without a trusted key and a signed release the updater cannot fetch a new version.
+Version 0.12.5 uses the reviewed GitHub channel. With DSM 0.12.4 or later, set `updates.repository` to `betoxocampo/Debian-Server-Manager` and run `sudo dsm update --github --dry-run` before `sudo dsm update --github`. For daily installation, enable both `updates.check_daily` and `updates.github_auto` in the reviewed configuration. See [operations](../OPERATIONS.md#distribución-y-actualización) for the initial transition. GitHub verifies the commit and DSM checks the review, CI runs and SHA-256 inventory.
+
+The classic channel uses `releases/latest` and a separately trusted OpenPGP certificate. Its daily timer only checks for signed releases. The v0.12.5 source archive cannot be used as a signed update.
 
 Use `sudo dsm recover` for a pending activation and `sudo dsm rollback` for the previous release or settings. Back up external credentials, databases, services and worlds separately. `sudo dsm backup` only snapshots managed files. For legacy 0.11.0, test a verified restore first, review `sudo ./install.sh --adopt --dry-run` and obtain explicit approval for any production change.
 
@@ -34,7 +36,7 @@ Use `sudo dsm recover` for a pending activation and `sudo dsm rollback` for the 
 
 Run `sudo dsm status` to check the configured Minecraft unit. Without permission to read the configuration, its detection result is `null`. For a private Paper directory, host telemetry can provide up to 50 classified events for 180 seconds. The default provisioner stores the sound registry in the readable JAR outside that directory.
 
-In `sudo dsm doctor`, `updates_configured` requires both a repository and a nonempty local keyring with safe ownership and permissions. Use `sudo dsm update --check` to verify a signed manifest. After an interrupted first installation, follow the rescue command printed by the installer if the launcher is missing.
+In `sudo dsm doctor`, `updates_configured` requires a repository and either GitHub automatic mode or a nonempty local keyring with safe ownership and permissions. Use `sudo dsm update --check` to verify the selected channel. After an interrupted first installation, follow the rescue command printed by the installer if the launcher is missing.
 
 ## Operational limits
 

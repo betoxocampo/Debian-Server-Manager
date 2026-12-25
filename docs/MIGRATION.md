@@ -1,8 +1,8 @@
 # Adopción de DSM 0.11.0 y recuperación
 
-Esta guía cubre la migración de DSM 0.11.0 a 0.12.2 en instalaciones clásicas situadas en `/opt/debian-server-manager`. Antes de intervenir en un servidor en uso, ensaya el procedimiento y verifica que puedes restaurar una copia íntegra.
+Esta guía cubre la adopción de DSM 0.11.0 en instalaciones clásicas situadas en `/opt/debian-server-manager`. La adopción se verificó con DSM 0.12.1. Antes de intervenir en un servidor en uso, ensaya el procedimiento y verifica que puedes restaurar una copia íntegra.
 
-Si ya tienes 0.12.1, utiliza la [actualización firmada](OPERATIONS.md#distribución-y-actualización) cuando esté disponible. La primera actualización se ejecuta con el gestor de la versión instalada. Las mejoras de recuperación de 0.12.2 se aplican a partir de su activación.
+Si ya tienes una instalación gestionada desde 0.12.1, sigue la [guía de actualización](OPERATIONS.md#distribución-y-actualización). Para pasar a 0.12.5 desde una versión anterior a 0.12.4, utiliza el procedimiento de transición al canal de GitHub.
 
 La versión experimental 0.12.0 utilizaba otro inventario y otras instantáneas. Si lo probaste, utiliza una réplica de laboratorio limpia antes de continuar.
 

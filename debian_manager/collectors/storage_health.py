@@ -52,6 +52,21 @@ def smartd_history(serial: str | None) -> list[dict]:
     return [*samples[:-1:stride], samples[-1]]
 
 
+def _temperature(reading: dict, entries: list) -> int | None:
+    # Some drives report an SCT current of zero below their own power-cycle minimum.
+    current = reading.get("current")
+    minimum = reading.get("power_cycle_min")
+    if type(current) is int and (type(minimum) is not int or current >= minimum):
+        return current
+    for item in entries:
+        if item.get("id") == 194 and item.get("name") == "Temperature_Celsius":
+            value = item.get("raw", {}).get("value")
+            # Do not interpret packed vendor counters as degrees.
+            if type(value) is int and -40 <= value <= 125:
+                return value
+    return None
+
+
 def smart_details(data: dict, exit_code: int) -> dict:
     entries = data.get("ata_smart_attributes", {}).get("table", [])
     error = data.get("ata_smart_error_log", {}).get("extended", {})
@@ -89,7 +104,7 @@ def smart_details(data: dict, exit_code: int) -> dict:
         "capacity_bytes": data.get("user_capacity", {}).get("bytes"), "exit_flags": exit_code,
         "health_passed": data.get("smart_status", {}).get("passed"),
         "warnings": warnings,
-        "temperature_celsius": data.get("temperature", {}).get("current"),
+        "temperature_celsius": _temperature(data.get("temperature", {}), entries),
         "power_on_hours": data.get("power_on_time", {}).get("hours"), "power_cycles": data.get("power_cycle_count"),
         "smart_support": {"available": data.get("smart_support", {}).get("available"),
                           "enabled": data.get("smart_support", {}).get("enabled")},

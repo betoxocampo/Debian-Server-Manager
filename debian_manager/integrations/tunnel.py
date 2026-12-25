@@ -1,13 +1,16 @@
 """Local tunnel readiness."""
 from __future__ import annotations
-from debian_manager.config.runtime import INSTALLED, SETTINGS
 
-from pathlib import Path
+import os
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from debian_manager.config.runtime import INSTALLED, SETTINGS
+from debian_manager.core.process import _TIMEOUT, _version
 
-from debian_manager.core.process import _version, _TIMEOUT
+CLIENT = "/opt/debian-server-manager/tunnel-client"
+
+
 def tunnel_status() -> dict:
     if INSTALLED and not SETTINGS.integrations.tunnel:
         return {"status": "disabled", "ready": False, "available": False}
@@ -25,6 +28,6 @@ def tunnel_status() -> dict:
     except (OSError, URLError):
         pass
     result = {"available": available, "ready": ready}
-    if Path("/opt/debian-server-manager/tunnel-client").exists():
-        result["version"] = _version("/opt/debian-server-manager/tunnel-client")
+    if os.access(CLIENT, os.X_OK):
+        result["version"] = _version(CLIENT)
     return result

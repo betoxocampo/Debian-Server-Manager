@@ -107,3 +107,7 @@ def check() -> None:
     temporary.replace(RESTART_STAMP)
     print(f"Requesting tunnel restart: {reason}", flush=True)
     systemctl("try-restart", "--no-block", TUNNEL)
+
+
+if __name__ == "__main__":
+    check()

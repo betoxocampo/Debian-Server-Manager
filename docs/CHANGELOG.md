@@ -1,6 +1,14 @@
 # Historial de cambios
 
-## 0.12.4
+## 0.12.5
+
+- Si la temperatura SMART es inferior al mínimo del ciclo de encendido, DSM consulta el atributo ATA 194 identificado en grados Celsius. Si falta una lectura utilizable, devuelve `null`. Las alertas de lectura y reasignación siguen visibles.
+- La consulta del túnel sigue informando de su disponibilidad cuando el proceso no tiene acceso al ejecutable local para consultar su versión.
+- El script opcional de recuperación del túnel vuelve a ejecutar la comprobación al iniciarse directamente. Su instalación sigue siendo independiente de DSM.
+- Se comprueba que la versión del paquete coincida con los metadatos, las dos portadas, el catálogo y el historial.
+- Incluye 0.12.3 y 0.12.4. Consulta la [guía del canal de GitHub](OPERATIONS.md#distribución-y-actualización) y el [informe de pruebas](TEST_REPORT.md).
+
+## 0.12.4 (sin publicación independiente)
 
 - Actualización diaria opcional desde el repositorio oficial por GitHub, con revisión y CI vinculadas al código descargado, inventario SHA-256 y reversión transaccional. Las instalaciones anteriores conservan el canal clásico hasta activar la opción.
 - Incluye los cambios de 0.12.3.
