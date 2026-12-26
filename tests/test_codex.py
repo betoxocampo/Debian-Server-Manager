@@ -31,6 +31,8 @@ class Fake:
         self.started = asyncio.Event()
         self.turn = "t1"
         self.updated = 10
+        self.account_binding = "fixture-account"
+        self.chat_scope = "owned_project_and_worktrees"
 
     async def models(self):
         return MODELS
@@ -186,7 +188,8 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_history_read_by_id_through_worker(self):
         c = client.Client(None)
-        row = dict(id=CHAT, cwd=str(self.root / "demo"), source="vscode", updatedAt=9, status={"type": "idle"})
+        c.chat_account = AsyncMock(return_value=(("fixture-user",), True))
+        row = dict(id=CHAT, cwd=str(self.root / "demo"), source="vscode", ephemeral=False, updatedAt=9, status={"type": "idle"})
         c.rpc = AsyncMock(side_effect=[
             {"data": [row]},
             {"data": [{"item": {"type": "agentMessage", "phase": "final_answer", "text": "fixture"}}]},
@@ -197,10 +200,166 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(lookup.args, ("thread/list",))
         self.assertEqual(lookup.kwargs["includedThreadIds"], [CHAT])
         self.assertEqual(lookup.kwargs["cwd"], [row["cwd"]])
+        self.assertTrue(lookup.kwargs["useStateDbOnly"])
         self.assertTrue(lookup.kwargs["currentAccountOnly"])
         self.assertEqual(read.args, ("thread/items/list",))
         self.assertEqual(read.kwargs["threadId"], CHAT)
         self.assertEqual(result["messages"][0]["text"], "fixture")
+
+    def row(self, chat_id=CHAT, cwd=None, **kw):
+        return dict(id=chat_id, cwd=str(cwd or self.root / "demo"), source="appServer",
+                    ephemeral=False, updatedAt=9, status={"type": "idle"}, name="Mejora integral") | kw
+
+    def chat_client(self):
+        c = client.Client(None)
+        c.chat_account = AsyncMock(return_value=(("fixture-user",), True))
+        return c
+
+    async def test_list_live_nested_cursor_and_casefold(self):
+        nested = self.root / "demo" / "subdir"
+        nested.mkdir()
+        c = self.chat_client()
+        c.rpc = AsyncMock(side_effect=[
+            {"data": [self.row(cwd=self.root / "unrelated")], "nextCursor": "second"},
+            {"data": [self.row(cwd=nested, status={"type": "active"})], "nextCursor": "third"},
+        ])
+        with patch.object(self.fake, "chat_page", c.chat_page, create=True):
+            result = await self.call("chat_list", dict(project="demo", limit=1, search="MEJORA"))
+        self.assertEqual(result["next_cursor"], "third")
+        self.assertEqual(result["chats"][0]["state"], "active")
+        self.assertEqual(result["chats"][0]["project"], "demo")
+        for call in c.rpc.await_args_list:
+            self.assertTrue(call.kwargs["currentAccountOnly"])
+            self.assertFalse(call.kwargs["useStateDbOnly"])
+            self.assertIn(str(nested), call.kwargs["cwd"])
+            self.assertNotIn(str(self.root / "unrelated"), call.kwargs["cwd"])
+            self.assertEqual(call.kwargs["limit"], 1)
+        self.assertEqual(c.rpc.await_args_list[1].kwargs["cursor"], "second")
+
+    async def test_worktree_membership_requires_reciprocal_owner_links(self):
+        home = self.root.parent
+        root = self.root / "demo"
+        record = root / ".git/worktrees/one"
+        record.mkdir(parents=True)
+        linked = home / ".codex/worktrees/abc/demo"
+        linked.mkdir(parents=True)
+        (record / "commondir").write_text("../..\n")
+        (record / "gitdir").write_text(str(linked / ".git") + "\n")
+        (linked / ".git").write_text(f"gitdir: {record}\n")
+        nested = linked / "notebook"
+        nested.mkdir()
+        with patch.object(client, "HOME", home):
+            self.assertEqual(client.project_worktrees(root), [linked])
+            c = self.chat_client()
+            c.rpc = AsyncMock(return_value={"data": [self.row(cwd=nested)]})
+            result, _ = await c.chat_page(["demo"], 5)
+            self.assertEqual(result[0]["chat_id"], CHAT)
+            (linked / ".git").write_text("gitdir: /some/other/path\n")
+            c.rpc.reset_mock()
+            result, _ = await c.chat_page(["demo"], 5)
+            self.assertEqual(result, [])
+            self.assertEqual(client.project_worktrees(root), [])
+            (linked / ".git").unlink()
+            (linked / ".git").symlink_to(record / "gitdir")
+            self.assertEqual(client.project_worktrees(root), [])
+
+    async def test_directory_bound_is_reported_not_hidden(self):
+        (self.root / "demo/one").mkdir()
+        c = self.chat_client()
+        c.rpc = AsyncMock(return_value={"data": []})
+        with patch.object(client, "MAX_CHAT_CWDS", 1):
+            rows, _ = await c.chat_page(["demo"], 1)
+            self.assertEqual(rows, [])
+            self.assertEqual(c.chat_scope, "owned_project_and_worktrees_partial")
+            with self.assertRaisesRegex(Refused, "chat_scope_incomplete"):
+                await c.chat_page(["demo"], 1, chat_id=CHAT)
+
+    async def test_indexed_id_missing_repairs_without_unscoped_history(self):
+        c = self.chat_client()
+        c.rpc = AsyncMock(side_effect=[
+            {"data": []}, {"data": [self.row(chat_id=OTHER)], "nextCursor": "more"},
+            {"data": [self.row()]},
+        ])
+        result, cursor = await c.chat_page(["demo"], 1, chat_id=CHAT, archived=True)
+        self.assertEqual(result[0]["chat_id"], CHAT)
+        self.assertIsNone(cursor)
+        first, second, third = c.rpc.await_args_list
+        self.assertEqual(first.kwargs["includedThreadIds"], [CHAT])
+        self.assertTrue(first.kwargs["useStateDbOnly"])
+        self.assertNotIn("includedThreadIds", second.kwargs)
+        self.assertEqual(first.kwargs["cwd"], second.kwargs["cwd"])
+        self.assertFalse(second.kwargs["useStateDbOnly"])
+        self.assertEqual(third.kwargs["cursor"], "more")
+        self.assertTrue(all(call.kwargs["archived"] and call.kwargs["currentAccountOnly"]
+                            for call in c.rpc.await_args_list))
+
+    async def test_chat_listing_reports_incomplete_and_cursor_cycle(self):
+        c = self.chat_client()
+        c.rpc = AsyncMock(side_effect=[{"data": []}] + [
+            {"data": [], "nextCursor": str(i)} for i in range(client.MAX_CHAT_PAGES)
+        ])
+        with self.assertRaisesRegex(Refused, "chat_lookup_incomplete"):
+            await c.chat_page(["demo"], 1, chat_id=CHAT)
+        c.rpc = AsyncMock(return_value={"data": [], "nextCursor": "repeat"})
+        with self.assertRaisesRegex(Refused, "chat_cursor_repeated"):
+            await c.chat_page(["demo"], 1)
+        c.rpc = AsyncMock(side_effect=[{"data": [], "nextCursor": str(i)}
+                                       for i in range(client.MAX_CHAT_PAGES)])
+        rows, cursor = await c.chat_page(["demo"], 1)
+        self.assertEqual(rows, [])
+        self.assertEqual(cursor, str(client.MAX_CHAT_PAGES-1))
+
+    async def test_symlink_and_missing_account_fail_closed(self):
+        outside = self.root.parent / "private"
+        outside.mkdir()
+        alias = self.root / "demo" / "alias"
+        alias.symlink_to(outside)
+        c = self.chat_client()
+        c.rpc = AsyncMock(return_value={"data": [self.row(cwd=alias)]})
+        result, _ = await c.chat_page(["demo"], 1)
+        self.assertEqual(result, [])
+        c = client.Client(None)
+        for account in (None, {"type":"apiKey"}, {"type":"chatgpt", "email":None}):
+            c.rpc = AsyncMock(return_value={"account":account})
+            with self.assertRaisesRegex(Refused, "chatgpt_account_required"):
+                await c.chat_page(["demo"], 1)
+            self.assertEqual(c.rpc.await_args.args, ("account/read",))
+        c = client.Client(None)
+        account = {"account":{"type":"chatgpt", "email":"fixture@example.invalid"}}
+        scope = {"activeSessionId":"fixture-session", "sessions":[{
+            "email":"fixture@example.invalid", "isActive":True, "sessionId":"fixture-session",
+            "userId":"fixture-user", "selectedWorkspaceAccountId":"fixture-workspace"}]}
+        changed = {"account":{"type":"chatgpt", "email":"different@example.invalid"}}
+        c.rpc = AsyncMock(side_effect=[account, scope, {"data":[self.row()]}, changed,
+            dict(scope, sessions=[dict(scope["sessions"][0], email="different@example.invalid")])])
+        with self.assertRaisesRegex(Refused, "chat_account_changed"):
+            await c.chat_page(["demo"], 1)
+
+    async def test_expanded_history_requires_one_verified_current_session(self):
+        c = client.Client(None)
+        account = {"account":{"type":"chatgpt", "email":"fixture@example.invalid"}}
+        active = {"email":"fixture@example.invalid", "isActive":True, "sessionId":"fixture-session",
+                  "userId":"fixture-user", "selectedWorkspaceAccountId":"fixture-workspace"}
+        c.rpc = AsyncMock(side_effect=[account, {"activeSessionId":"fixture-session",
+                                                "sessions":[active, dict(active, sessionId="other")]}])
+        with self.assertRaisesRegex(Refused, "chat_account_scope_ambiguous"):
+            await c.chat_page(["demo"], 1)
+        self.assertFalse(any(call.args == ("thread/list",) for call in c.rpc.await_args_list))
+        c.rpc = AsyncMock(side_effect=[account, Refused("codex_rpc_accountSession_list_failed"),
+            {"data":[self.row()]}, account, Refused("codex_rpc_accountSession_list_failed")])
+        rows, _ = await c.chat_page(["demo"], 1)
+        self.assertEqual(rows[0]["chat_id"], CHAT)
+        self.assertEqual(c.chat_scope, "exact_project_cwd")
+        call = c.rpc.await_args_list[2]
+        self.assertEqual(call.kwargs["cwd"], [str(self.root / "demo")])
+        self.assertTrue(call.kwargs["currentAccountOnly"])
+
+    async def test_account_switch_between_preview_and_confirmation(self):
+        args = dict(START, chat_id=OTHER)
+        plan = await self.call("start", args)
+        self.fake.account_binding = "different-fixture-account"
+        with self.assertRaisesRegex(Refused, "target_changed"):
+            await self.call("start", dict(args, confirmation_id=plan["task_id"]))
 
     async def test_history_disabled_blocks_browsing_and_forks_but_not_owned_tasks(self):
         policy = replace(jobs.SETTINGS.codex, allow_chat_history=False)
@@ -223,17 +382,20 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_history_check_membership_on_every_page(self):
         c = client.Client(None)
+        c.chat_account = AsyncMock(return_value=(("fixture-user",), True))
         for change in ({"cwd": str(self.root / "other")}, {"id": OTHER}, {"ephemeral": True},
                        {"source": "subAgent"}):
-            row = dict(id=CHAT, cwd=str(self.root / "demo"), source="vscode", updatedAt=9, status={"type":"idle"})
+            row = dict(id=CHAT, cwd=str(self.root / "demo"), source="vscode", ephemeral=False, updatedAt=9, status={"type":"idle"})
             c.rpc = AsyncMock(return_value={"data": [dict(row, **change)]})
             with self.assertRaisesRegex(Refused, "chat_unavailable"):
                 await c.history("demo", CHAT, cursor="0:0:cursor")
-            self.assertEqual(c.rpc.await_count, 1)
-            self.assertTrue(c.rpc.await_args.kwargs["currentAccountOnly"])
+            self.assertEqual(c.rpc.await_count, 2)
+            self.assertTrue(all(call.kwargs["currentAccountOnly"] for call in c.rpc.await_args_list))
+            self.assertTrue(all(call.args == ("thread/list",) for call in c.rpc.await_args_list))
 
     async def test_history_returns_only_conversation_and_filters_secrets(self):
         c = client.Client(None)
+        c.chat_account = AsyncMock(return_value=(("fixture-user",), True))
         c.chat_page = AsyncMock(return_value=([{"chat_id": CHAT}], None))
         items = [
             dict(type="reasoning", text="hidden"),
@@ -251,6 +413,7 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_history_bounded_cursor_preserves_long_message(self):
         c = client.Client(None)
+        c.chat_account = AsyncMock(return_value=(("fixture-user",), True))
         c.chat_page = AsyncMock(return_value=([{"chat_id": CHAT}], None))
         message = "🙂" * 2000 + " final"
         c.rpc = AsyncMock(return_value={"data": [{"item": dict(type="agentMessage", text=message)}]})
@@ -400,6 +563,7 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_profile_fails_closed(self):
         c = client.Client(None)
+        c.chat_account = AsyncMock(return_value=(("fixture-user",), True))
         c.rpc = AsyncMock(return_value=dict(thread={"id": CHAT}, approvalPolicy="never",
                                             sandbox={"type": "dangerFullAccess"}))
         with patch.object(client, "BINARY", self.root):

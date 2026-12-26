@@ -150,7 +150,7 @@ class Jobs:
                 chats, cursor = await client.chat_page([project.name], args["limit"], args["search"],
                                                        archived=args["archived"], cursor=args["cursor"])
                 return dict(status="ok", project=project.name, project_path=str(project), chats=chats,
-                            archived=args["archived"], next_cursor=cursor)
+                            archived=args["archived"], next_cursor=cursor, coverage=client.chat_scope)
         if action == "list":
             rows = self.db.execute("SELECT id FROM jobs WHERE owner=? ORDER BY updated DESC,rowid DESC", (owner,)).fetchall()
             result = []
@@ -222,6 +222,7 @@ class Jobs:
             if rows[0]["state"] not in {"idle", "notLoaded"}:
                 raise Refused("chat_busy")
             t["source_updated"] = rows[0]["updated"]
+            t["source_account_binding"] = client.account_binding
             if action == "continue":
                 page = await client.rpc("thread/turns/list", threadId=t["source"], limit=1,
                                         sortDirection="desc", itemsView="notLoaded")
