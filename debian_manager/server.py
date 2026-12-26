@@ -429,6 +429,10 @@ def create_server(
             if INSTALLED and not SETTINGS.codex.allow_chat_history:
                 runtime.remove_tool("codex_chat_list")
                 runtime.remove_tool("codex_chat_read")
+                runtime.remove_tool("codex_chat_turns")
+                runtime.remove_tool("codex_sessions")
+            if INSTALLED and not (SETTINGS.codex.allow_workspace_write and SETTINGS.codex.allow_chat_history):
+                runtime.remove_tool("codex_chat_rename")
             if INSTALLED and not SETTINGS.codex.allow_workspace_write:
                 runtime.remove_tool("codex_project_create")
     return runtime

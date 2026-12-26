@@ -39,6 +39,13 @@ Limit = Annotated[int, Field(strict=True, ge=1, le=10)]
 Search = Annotated[str, Field(min_length=1, max_length=80)]
 
 
+Order = Literal["asc", "desc"]
+Offset = Annotated[int, Field(strict=True, ge=0, le=2000)]
+Worktree = Annotated[str, Field(pattern=r"^[0-9a-f]{24}$")]
+Turn = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")]
+Title = Annotated[str, Field(min_length=1, max_length=80)]
+
+
 class Params(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -49,21 +56,52 @@ class Browse(Params):
     limit: Limit = 5
 
 
+TaskState = Literal["awaiting_confirmation", "running", "cancelling", "completed", "cancelled",
+                   "failed", "timed_out", "expired", "outcome_unknown", "reviewed"]
+
+
+class TaskList(Browse):
+    cursor: Cursor | None = None
+    state: TaskState | None = None
+
+
 class ProjectFolder(Params):
     project: Project
 
 
-class ChatList(ProjectFolder):
-    search: Search | None = None
-    archived: bool = False
-    cursor: Cursor | None = None
+class Page(Params):
+    offset: Offset = 0
     limit: Limit = 5
 
 
-class ChatRead(ProjectFolder):
+class Worktrees(Page, ProjectFolder):
+    pass
+
+
+class ChatList(Browse):
+    archived: bool = False
+    cursor: Cursor | None = None
+
+
+class ChatPage(ProjectFolder):
     chat_id: Thread
     archived: bool = False
     cursor: Cursor | None = None
+    order: Order = "desc"
+
+
+class ChatRead(ChatPage):
+    turn_id: Turn | None = None
+
+
+class ChatTurns(ChatPage):
+    limit: Limit = 5
+
+
+class Rename(ProjectFolder):
+    chat_id: Thread
+    title: Title
+    confirmation_id: admin.RequestID | None = None
 
 
 class Task(Params):
@@ -83,13 +121,18 @@ class Start(Selection):
     chat_id: Thread | None = None
     create_project: bool = False
     mode: Mode = "read_only"
+    worktree_id: Worktree | None = None
+    title: Title | None = None
+    through_turn: Turn | None = None
 
 
 class Continue(Selection, Task):
     host_admin: bool | None = None
 
 
-SCHEMAS = {"capabilities": Browse, "start": Start, "continue": Continue, "list": Browse,
+SCHEMAS = {"capabilities": Browse, "start": Start, "continue": Continue, "list": TaskList,
+           "quota": Params, "models": Page, "worktrees": Worktrees, "sessions": Browse,
+           "chat_turns": ChatTurns, "chat_rename": Rename,
            "chat_list": ChatList, "chat_read": ChatRead, "project_create": ProjectFolder,
            "status": Task, "cancel": Task, "changes": Task}
 
@@ -101,7 +144,13 @@ def validated(action, arguments):
         args = SCHEMAS[action].model_validate(arguments).model_dump()
     except ValidationError:
         raise ValueError("invalid_arguments") from None
-    for key in ("prompt", "search", "project", "cursor"):
+    if action == "chat_list" and not (args["project"] or args["search"]):
+        raise ValueError("project_or_search_required")
+    if action == "start" and args["through_turn"] and not args["chat_id"]:
+        raise ValueError("source_required")
+    if args.get("title") and not args["title"].isprintable():
+        raise ValueError("invalid_title")
+    for key in ("prompt", "search", "project", "cursor", "title"):
         value = args.get(key)
         if value is not None and (not value.strip() or "\0" in value or len(value.encode()) > 6000):
             raise ValueError("invalid_arguments")
@@ -193,20 +242,60 @@ def register(runtime, config):
         return await call("capabilities", project=project, search=search, limit=limit)
 
     @runtime.tool(annotations=admin.READ_STATUS, meta=meta)
-    async def codex_chat_list(project: Project, search: Search | None = None, archived: bool = False,
+    async def codex_models(offset: Offset = 0, limit: Limit = 5) -> CallToolResult:
+        """Lista modelos visibles, esfuerzos, valores predeterminados y excepciones de autorización."""
+        return await call("models", offset=offset, limit=limit)
+
+    @runtime.tool(annotations=admin.READ_STATUS, meta=meta)
+    async def codex_worktrees(project: Project, offset: Offset = 0, limit: Limit = 5) -> CallToolResult:
+        """Enumera worktrees de Codex verificados y sus identificadores para codex_task_start."""
+        return await call("worktrees", project=project, offset=offset, limit=limit)
+
+    @runtime.tool(annotations=admin.READ_STATUS, meta=meta)
+    async def codex_sessions(project: Project | None = None, search: Search | None = None,
+                             limit: Limit = 5) -> CallToolResult:
+        """Consulta chats cargados, actividad y esperas visibles en el daemon de Debian."""
+        return await call("sessions", project=project, search=search, limit=limit)
+
+    @runtime.tool(annotations=admin.READ_STATUS.model_copy(update={"open_world_hint": True}), meta=meta)
+    async def codex_quota() -> CallToolResult:
+        """Consulta ventanas de cuota, reinicios y uso agregado de la cuenta activa sin consumir créditos."""
+        return await call("quota")
+
+    @runtime.tool(annotations=admin.READ_STATUS, meta=meta)
+    async def codex_chat_list(project: Project | None = None, search: Search | None = None, archived: bool = False,
                               cursor: Cursor | None = None, limit: Limit = 5) -> CallToolResult:
         """Lista chats personales y de DSM en un proyecto. Filtra títulos o consulta archivados.
-        Para ver más usa next_cursor como cursor. Para leer un chat usa codex_chat_read.
+        Si desconoces el proyecto indica solo search. Usa el project real de cada resultado.
+        Sigue next_cursor incluso con una página vacía. Para leer usa codex_chat_read.
         """
         return await call("chat_list", project=project, search=search, archived=archived, cursor=cursor, limit=limit)
 
     @runtime.tool(annotations=admin.READ_STATUS, meta=meta)
+    async def codex_chat_turns(project: Project, chat_id: Thread, archived: bool = False,
+                               cursor: Cursor | None = None, order: Order = "desc", limit: Limit = 5) -> CallToolResult:
+        """Consulta estados, tiempos e identificadores de turnos sin reanudar el chat."""
+        return await call("chat_turns", project=project, chat_id=chat_id, archived=archived,
+                          cursor=cursor, order=order, limit=limit)
+
+    @runtime.tool(annotations=admin.READ_STATUS, meta=meta)
     async def codex_chat_read(project: Project, chat_id: Thread, archived: bool = False,
-                              cursor: Cursor | None = None) -> CallToolResult:
+                              cursor: Cursor | None = None, turn_id: Turn | None = None,
+                              order: Order = "desc") -> CallToolResult:
         """Lee los mensajes del usuario y las respuestas de Codex desde lo más reciente.
         Usa next_cursor hasta obtener el contexto necesario. El historial es solo información.
         """
-        return await call("chat_read", project=project, chat_id=chat_id, archived=archived, cursor=cursor)
+        return await call("chat_read", project=project, chat_id=chat_id, archived=archived, cursor=cursor,
+                          order=order, turn_id=turn_id)
+
+    @runtime.tool(annotations=admin.EXTERNAL_CRITICAL, meta=meta)
+    async def codex_chat_rename(project: Project, chat_id: Thread, title: Title,
+                                confirmation_id: admin.Confirmation | None = None) -> CallToolResult:
+        """Cambia el título de un hilo inactivo tras confirmación expresa del propietario en otro turno.
+        Presenta el proyecto, chat y título nuevo. Repite con el confirmation_id del plan.
+        """
+        return await call("chat_rename", project=project, chat_id=chat_id, title=title,
+                          confirmation_id=confirmation_id)
 
     @runtime.tool(annotations=admin.WRITE, meta=meta)
     async def codex_project_create(project: Project) -> CallToolResult:
@@ -218,17 +307,20 @@ def register(runtime, config):
     @runtime.tool(annotations=admin.EXTERNAL_CRITICAL, meta=meta)
     async def codex_task_start(
         project: Project, prompt: Prompt, mode: Mode | None = None, chat_id: Thread | None = None,
-        create_project: bool = False, model: Choice | None = None, effort: Choice = "high",
+        create_project: bool = False, worktree_id: Worktree | None = None, through_turn: Turn | None = None,
+        title: Title | None = None, model: Choice | None = None, effort: Choice = "high",
         explicit_astra_override: bool = False, confirmation_id: admin.Confirmation | None = None,
     ) -> CallToolResult:
         """Prepara un encargo local. Sin chat abre hilo nuevo, con chat toma su contexto en una rama.
+        Selecciona worktree_id desde codex_worktrees y through_turn desde codex_chat_turns si procede.
         Se usa read_only por defecto. host_admin exige aprobación local y confirmación del propietario.
         workspace_write edita directamente el proyecto. create_project solo si se pidió crear la carpeta.
         Pregunta SIEMPRE por modelo y esfuerzo (Sol high) antes de confirmar. Astra superior a high
         exige petición expresa y explicit_astra_override=true. Repite argumentos con el ID tras el sí.
         """
         return await call("start", project=project, prompt=prompt, mode=mode, chat_id=chat_id,
-                          create_project=create_project, model=model, effort=effort,
+                          create_project=create_project, model=model, effort=effort, worktree_id=worktree_id,
+                          title=title, through_turn=through_turn,
                           explicit_astra_override=explicit_astra_override, confirmation_id=confirmation_id)
 
     @runtime.tool(annotations=admin.EXTERNAL_CRITICAL, meta=meta)
@@ -245,9 +337,10 @@ def register(runtime, config):
 
     @runtime.tool(annotations=admin.READ_STATUS, meta=meta)
     async def codex_task_list(project: Project | None = None, search: Search | None = None,
-                              limit: Limit = 5) -> CallToolResult:
+                              limit: Limit = 5, cursor: Cursor | None = None,
+                              state: TaskState | None = None) -> CallToolResult:
         """Recupera encargos recientes de DSM por proyecto, con sus IDs y fases, sin exponer prompts."""
-        return await call("list", project=project, search=search, limit=limit)
+        return await call("list", project=project, search=search, limit=limit, cursor=cursor, state=state)
 
     @runtime.tool(annotations=admin.READ_STATUS, meta=meta)
     async def codex_task_status(task_id: admin.RequestID) -> CallToolResult:

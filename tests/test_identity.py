@@ -204,8 +204,9 @@ class IdentityTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(public.status_code, 401)
                     catalog = await http.post("/mcp", json=TOOLS, headers={"Authorization": f"Bearer {base}"})
                     listed = {t["name"]: t for t in catalog.json()["result"]["tools"]}
-                    self.assertEqual(len(listed), 55)
-                    for name in ("codex_chat_list", "codex_chat_read", "codex_project_create",
+                    self.assertEqual(len(listed), 61)
+                    for name in ("codex_models", "codex_sessions", "codex_worktrees", "codex_quota", "codex_chat_turns",
+                                 "codex_chat_rename", "codex_chat_list", "codex_chat_read", "codex_project_create",
                                  "codex_capabilities", "codex_task_start", "codex_task_continue",
                                  "codex_task_cancel", "codex_task_list", "codex_task_status", "codex_task_changes"):
                         self.assertEqual(listed[name]["_meta"]["securitySchemes"][0]["scopes"],

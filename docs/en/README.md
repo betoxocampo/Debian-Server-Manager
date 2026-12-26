@@ -1,10 +1,10 @@
 # Debian Server Manager
 
-DSM exposes Debian telemetry and scoped operations through MCP. Start locally and enable Paper, No-IP, Tailscale, external backup reporting, Codex or a protected tunnel individually. Version 0.12.5 requires Debian 13 amd64 with systemd and Python 3.13.
+DSM exposes Debian telemetry and scoped operations through MCP. Start locally and enable Paper, No-IP, Tailscale, external backup reporting, Codex or a protected tunnel individually. Version 0.13.0 requires Debian 13 amd64 with systemd and Python 3.13.
 
 ## Try it on a clean test machine
 
-Use [v0.12.5](https://github.com/betoxocampo/Debian-Server-Manager/releases/tag/v0.12.5) for this release. The upgrade from 0.12.4 and rollback were exercised with simulated services. See the [test report](../TEST_REPORT.md) for scope and limitations.
+Use [v0.12.5](https://github.com/betoxocampo/Debian-Server-Manager/releases/tag/v0.12.5) to bootstrap a new installation, then use the reviewed GitHub channel for 0.13.0. See the [Codex integration guide](../CODEX.md). The upgrade from 0.12.4 and rollback were exercised with simulated services. See the [test report](../TEST_REPORT.md) for scope and limitations.
 
 Verify the local source and its origin before granting root access. Protect the checkout from other writers. The bootstrap trusts the local tree. Allow at least 512 MiB free in `/opt` for the initial check and reserve more space for releases and data.
 
@@ -24,9 +24,9 @@ Ask “How is my server doing?” or “Which Debian updates are available?” w
 
 ## Releases and recovery
 
-Version 0.12.5 uses the reviewed GitHub channel. With DSM 0.12.4 or later, set `updates.repository` to `betoxocampo/Debian-Server-Manager` and run `sudo dsm update --github --dry-run` before `sudo dsm update --github`. For daily installation, enable both `updates.check_daily` and `updates.github_auto` in the reviewed configuration. See [operations](../OPERATIONS.md#distribución-y-actualización) for the initial transition. GitHub verifies the commit and DSM checks the review, CI runs and SHA-256 inventory.
+Version 0.13.0 uses the reviewed GitHub channel. With DSM 0.12.4 or later, set `updates.repository` to `betoxocampo/Debian-Server-Manager` and run `sudo dsm update --github --dry-run` before `sudo dsm update --github`. For daily installation, enable both `updates.check_daily` and `updates.github_auto` in the reviewed configuration. See [operations](../OPERATIONS.md#distribución-y-actualización) for the initial transition. GitHub verifies the commit and DSM checks the review, CI runs and SHA-256 inventory.
 
-The classic channel uses `releases/latest` and a separately trusted OpenPGP certificate. Its daily timer only checks for signed releases. The signed compatibility files in this release serve v0.12.2. For v0.12.5, use the GitHub channel or the versioned source archive.
+The classic channel uses `releases/latest` and a separately trusted OpenPGP certificate. Its daily timer only checks for signed releases. The published signed compatibility files serve v0.12.2. For v0.12.5, use the GitHub channel or the versioned source archive.
 
 Use `sudo dsm recover` for a pending activation and `sudo dsm rollback` for the previous release or settings. Back up external credentials, databases, services and worlds separately. `sudo dsm backup` only snapshots managed files. For legacy 0.11.0, test a verified restore first, review `sudo ./install.sh --adopt --dry-run` and obtain explicit approval for any production change.
 

@@ -33,7 +33,9 @@ def remember(owner, action, args, plan, expires):
     if not REQUEST_ID.fullmatch(key) or plan.get("mode") != "host_admin":
         raise ValueError("invalid preview")
     expires = min(int(time.time()) + 300, expires, int(plan["expires"]))
-    preview = {k: plan.get(k) for k in ("mode", "model", "effort", "project", "kind", "parent", "source")}
+    preview = {k: plan.get(k) for k in (
+        "mode", "model", "effort", "project", "project_path", "worktree_id", "kind", "parent",
+        "source", "source_turn", "title", "create_project", "explicit_astra_override")}
     preview.update(prompt=args["prompt"], expires=expires)
     with closing(_connect()) as db, db:
         db.execute("DELETE FROM approvals WHERE expires<=?", (int(time.time()),))

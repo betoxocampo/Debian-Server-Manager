@@ -97,6 +97,14 @@ stream_max_retries = 0
             c.receive = recv
 
             async def rpc(method, **args):
+                # Only this throwaway daemon has a synthetic provider and no ChatGPT login.
+                assert api.CONTROL == sock and sock.is_relative_to(base)
+                if method == "account/read":
+                    return {"account": {"type": "chatgpt", "email": "lab@example.invalid"}}
+                if method == "accountSession/list":
+                    return {"activeSessionId": "lab", "sessions": [dict(
+                        email="lab@example.invalid", isActive=True, sessionId="lab",
+                        userId="fixture", selectedWorkspaceAccountId="fixture")]}
                 try:
                     result = await old(method, **args)
                     if method in ("thread/start", "thread/resume", "thread/fork"):
@@ -136,7 +144,19 @@ stream_max_retries = 0
             print("sandbox proof", (project / "proof").exists(), job.get("commands"))
             assert (project / "proof").read_text().strip() == "checked"
             await exercise("continue", task_id=job["task_id"])
-            await exercise("start", project="demo", chat_id=job["chat_id"])
+            await exercise("start", project="demo", chat_id=job["chat_id"], through_turn=job["turn"])
+            async with connect() as c:
+                assert await c.dispatched_turn(job) == job["turn"]
+            rename = tools.validated("chat_rename", dict(project="demo", chat_id=job["chat_id"], title="Lab demo"))
+            expiry = int(time.time()) + 90
+            plan = await store.handle("lab", expiry, "chat_rename", rename)
+            assert plan["status"] == "awaiting_confirmation"
+            result = await store.handle("lab", expiry, "chat_rename", dict(rename, confirmation_id=plan["task_id"]))
+            assert result["status"] == "completed"
+            async with connect() as c:
+                renamed = await c.chats(["demo"], 1, chat_id=job["chat_id"])
+                assert renamed[0]["title"] == "Lab demo"
+            print("fork at turn, dispatch recovery and rename verified")
             created = await exercise("start", project="Prueba local", create_project=True, mode="workspace_write")
             async with connect() as c:
                 chats = await c.chats(["Prueba local"], 5)

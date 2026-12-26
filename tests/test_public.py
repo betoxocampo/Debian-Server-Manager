@@ -124,4 +124,4 @@ class InstalledCatalogTests(unittest.IsolatedAsyncioTestCase):
                       integrations=replace(cfg.integrations, noip=True, tailscale=True, tunnel=True))
         with patch.object(server, "INSTALLED", True), patch.object(server, "SETTINGS", cfg):
             runtime = server.create_server("oauth", identity, admin_enabled=True)
-            self.assertEqual(len(await runtime.list_tools()), 55)
+            self.assertEqual(len(await runtime.list_tools()), 61)

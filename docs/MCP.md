@@ -1,6 +1,6 @@
 # Catálogo MCP generado
 
-Repositorio 0.12.5 · 55 herramientas. La versión instalada y los permisos concedidos se desconocen.
+Repositorio 0.13.0 · 61 herramientas. La versión instalada y los permisos concedidos se desconocen.
 
 Actualiza con `.venv/bin/python -m mcp_docs`. Consulta también la [guía](TOOLS.md).
 
@@ -22,7 +22,7 @@ Los requisitos adicionales resumen los controles de administración y del broker
 
 ## Planes críticos
 
-Omite `confirmation_id` para solicitar el plan. Explica el impacto y espera aprobación explícita del propietario en otro turno. Repite los mismos argumentos con `confirmation_id` igual al `request_id` devuelto por los planes administrativos. Para `codex_task_start` y `codex_task_continue`, usa el `confirmation_id` devuelto por la nueva vista previa (igual a su `task_id`); en una continuación no reutilices el ID del trabajo anterior. Si aparece `awaiting_console`, hace falta aprobación local. Ante una desconexión consulta el estado antes de reintentar.
+Omite `confirmation_id` para solicitar el plan. Explica el impacto y espera aprobación explícita del propietario en otro turno. Repite los mismos argumentos con `confirmation_id` igual al `request_id` devuelto por los planes administrativos. Para `codex_chat_rename`, `codex_task_start` y `codex_task_continue`, usa el `confirmation_id` devuelto por la nueva vista previa (igual a su `task_id`); en una continuación no reutilices el ID del trabajo anterior. Si aparece `awaiting_console`, hace falta aprobación local. Ante una desconexión consulta el estado antes de reintentar.
 
 ## `admin_cancel_request`
 
@@ -95,8 +95,8 @@ Lista chats personales y de DSM en un proyecto. Filtra títulos o consulta archi
 - Modalidad inferida · lectura
 - Perfiles · admin
 - Scopes OAuth declarados · read:server, admin:codex
-- Parámetros · `archived` (opcional, `boolean`), `cursor` (opcional, `string | null`), `limit` (opcional, `integer`), `project` (obligatorio, `string`), `search` (opcional, `string | null`)
-- Ejemplo sintético · `{"project": "<sintético>"}`
+- Parámetros · `archived` (opcional, `boolean`), `cursor` (opcional, `string | null`), `limit` (opcional, `integer`), `project` (opcional, `string | null`), `search` (opcional, `string | null`)
+- Ejemplo sintético · `{}`
 
 ## `codex_chat_read`
 
@@ -105,8 +105,39 @@ Lee los mensajes del usuario y las respuestas de Codex desde lo más reciente.
 - Modalidad inferida · lectura
 - Perfiles · admin
 - Scopes OAuth declarados · read:server, admin:codex
-- Parámetros · `archived` (opcional, `boolean`), `chat_id` (obligatorio, `string`), `cursor` (opcional, `string | null`), `project` (obligatorio, `string`)
+- Parámetros · `archived` (opcional, `boolean`), `chat_id` (obligatorio, `string`), `cursor` (opcional, `string | null`), `order` (opcional, `string`), `project` (obligatorio, `string`), `turn_id` (opcional, `string | null`)
 - Ejemplo sintético · `{"chat_id": "<sintético>", "project": "<sintético>"}`
+
+## `codex_chat_rename`
+
+Cambia el título de un hilo inactivo tras confirmación expresa del propietario en otro turno.
+
+- Modalidad inferida · administrativa crítica
+- Perfiles · admin
+- Scopes OAuth declarados · read:server, admin:codex
+- Parámetros · `chat_id` (obligatorio, `string`), `confirmation_id` (opcional, `string | null`), `project` (obligatorio, `string`), `title` (obligatorio, `string`)
+- Plan y confirmación: usa como `confirmation_id` el `confirmation_id` de la nueva vista previa (`task_id`)
+- Ejemplo sintético · `{"chat_id": "<sintético>", "project": "<sintético>", "title": "<sintético>"}`
+
+## `codex_chat_turns`
+
+Consulta estados, tiempos e identificadores de turnos sin reanudar el chat.
+
+- Modalidad inferida · lectura
+- Perfiles · admin
+- Scopes OAuth declarados · read:server, admin:codex
+- Parámetros · `archived` (opcional, `boolean`), `chat_id` (obligatorio, `string`), `cursor` (opcional, `string | null`), `limit` (opcional, `integer`), `order` (opcional, `string`), `project` (obligatorio, `string`)
+- Ejemplo sintético · `{"chat_id": "<sintético>", "project": "<sintético>"}`
+
+## `codex_models`
+
+Lista modelos visibles, esfuerzos, valores predeterminados y excepciones de autorización.
+
+- Modalidad inferida · lectura
+- Perfiles · admin
+- Scopes OAuth declarados · read:server, admin:codex
+- Parámetros · `limit` (opcional, `integer`), `offset` (opcional, `integer`)
+- Ejemplo sintético · `{}`
 
 ## `codex_project_create`
 
@@ -126,6 +157,26 @@ Lista proyectos visibles y sus estados Git, commits y número de cambios pendien
 - Perfiles · private, oauth, admin
 - Scopes OAuth declarados · read:server
 - Parámetros · ninguno
+- Ejemplo sintético · `{}`
+
+## `codex_quota`
+
+Consulta ventanas de cuota, reinicios y uso agregado de la cuenta activa sin consumir créditos.
+
+- Modalidad inferida · lectura
+- Perfiles · admin
+- Scopes OAuth declarados · read:server, admin:codex
+- Parámetros · ninguno
+- Ejemplo sintético · `{}`
+
+## `codex_sessions`
+
+Consulta chats cargados, actividad y esperas visibles en el daemon de Debian.
+
+- Modalidad inferida · lectura
+- Perfiles · admin
+- Scopes OAuth declarados · read:server, admin:codex
+- Parámetros · `limit` (opcional, `integer`), `project` (opcional, `string | null`), `search` (opcional, `string | null`)
 - Ejemplo sintético · `{}`
 
 ## `codex_status`
@@ -178,7 +229,7 @@ Recupera encargos recientes de DSM por proyecto, con sus IDs y fases, sin expone
 - Modalidad inferida · lectura
 - Perfiles · admin
 - Scopes OAuth declarados · read:server, admin:codex
-- Parámetros · `limit` (opcional, `integer`), `project` (opcional, `string | null`), `search` (opcional, `string | null`)
+- Parámetros · `cursor` (opcional, `string | null`), `limit` (opcional, `integer`), `project` (opcional, `string | null`), `search` (opcional, `string | null`), `state` (opcional, `string | null`)
 - Ejemplo sintético · `{}`
 
 ## `codex_task_start`
@@ -188,7 +239,7 @@ Prepara un encargo local. Sin chat abre hilo nuevo, con chat toma su contexto en
 - Modalidad inferida · administrativa crítica
 - Perfiles · admin
 - Scopes OAuth declarados · read:server, admin:codex
-- Parámetros · `chat_id` (opcional, `string | null`), `confirmation_id` (opcional, `string | null`), `create_project` (opcional, `boolean`), `effort` (opcional, `string`), `explicit_astra_override` (opcional, `boolean`), `mode` (opcional, `string | null`), `model` (opcional, `string | null`), `project` (obligatorio, `string`), `prompt` (obligatorio, `string`)
+- Parámetros · `chat_id` (opcional, `string | null`), `confirmation_id` (opcional, `string | null`), `create_project` (opcional, `boolean`), `effort` (opcional, `string`), `explicit_astra_override` (opcional, `boolean`), `mode` (opcional, `string | null`), `model` (opcional, `string | null`), `project` (obligatorio, `string`), `prompt` (obligatorio, `string`), `through_turn` (opcional, `string | null`), `title` (opcional, `string | null`), `worktree_id` (opcional, `string | null`)
 - En ejecución · host_admin exige todos los scopes administrativos y habilitación local
 - Plan y confirmación: usa como `confirmation_id` el `confirmation_id` de la nueva vista previa (`task_id`)
 - Aprobación en consola · host_admin
@@ -203,6 +254,16 @@ Consulta progreso, modelo, uso, duración y respuesta final. No repitas trabajos
 - Scopes OAuth declarados · read:server, admin:codex
 - Parámetros · `task_id` (obligatorio, `string`)
 - Ejemplo sintético · `{"task_id": "<sintético>"}`
+
+## `codex_worktrees`
+
+Enumera worktrees de Codex verificados y sus identificadores para codex_task_start.
+
+- Modalidad inferida · lectura
+- Perfiles · admin
+- Scopes OAuth declarados · read:server, admin:codex
+- Parámetros · `limit` (opcional, `integer`), `offset` (opcional, `integer`), `project` (obligatorio, `string`)
+- Ejemplo sintético · `{"project": "<sintético>"}`
 
 ## `debian_admin`
 

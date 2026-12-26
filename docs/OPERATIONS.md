@@ -91,7 +91,7 @@ Si se supera la cuota o la siguiente generación no cabe, el estado queda en `in
 
 ## Distribución y actualización
 
-DSM 0.12.5 se distribuye por el canal de GitHub. Para una instalación nueva usa la etiqueta `v0.12.5`. En una instalación gestionada, el canal de GitHub comprueba la rama `main` y el clásico consulta `releases/latest`. Los archivos `manifest.json`, `manifest.json.sig` y `source.tar.gz` de compatibilidad corresponden a 0.12.2, la última versión con firma OpenPGP. Para instalar 0.12.5 desde el archivo de la publicación, descarga `debian-server-manager-0.12.5.tar.gz` y `SHA256SUMS` y comprueba la descarga con `sha256sum -c SHA256SUMS`.
+DSM 0.13.0 se distribuye por el canal de GitHub. Consulta la [guía de Codex](CODEX.md) para preparar el daemon y verificar una actualización. Para una instalación nueva usa la etiqueta `v0.12.5`. En una instalación gestionada, el canal de GitHub comprueba la rama `main` y el clásico consulta `releases/latest`. Los archivos `manifest.json`, `manifest.json.sig` y `source.tar.gz` de compatibilidad corresponden a 0.12.2, la última versión con firma OpenPGP. Para instalar 0.12.5 desde el archivo de la publicación, descarga `debian-server-manager-0.12.5.tar.gz` y `SHA256SUMS` y comprueba la descarga con `sha256sum -c SHA256SUMS`.
 
 ### GitHub automático desde 0.12.4
 
@@ -122,7 +122,7 @@ En `sudo dsm doctor`, `update_repository_configured` indica si hay un repositori
 
 `--check` autentica el manifiesto. `--dry-run` verifica y extrae una versión nueva en almacenamiento temporal, comprueba el host y enumera archivos gestionados. La actualización completa conserva los bytes del TOML y registra la transacción. Se comprueban firma con sqv, compatibilidad, vencimiento, versión, límites, tamaño y SHA-256. El entorno usa ruedas fijadas por hash. La descarga se ejecuta sin privilegios y la instalación de dependencias se realiza sin índice. Revisa el resultado mediante `journalctl -u dsm-update-check.service`.
 
-Después de una reversión, la versión más alta aceptada sigue siendo el límite contra retrocesos. Publica un número superior para distribuir una corrección. Un cambio de esquema incompatible exige primero una versión de transición. DSM 0.12.5 admite el esquema 1. No edites archivos instalados para saltarte los controles.
+Después de una reversión, la versión más alta aceptada sigue siendo el límite contra retrocesos. Publica un número superior para distribuir una corrección. Un cambio de esquema incompatible exige primero una versión de transición. DSM 0.13.0 admite el esquema 1. No edites archivos instalados para saltarte los controles.
 
 Las actualizaciones se excluyen entre sí desde la descarga. Los cambios administrativos se bloquean durante la preparación y activación. Modificar únicamente los ajustes de consulta de versiones no requiere reiniciar el MCP. Una interrupción antes de crear la marca de preparación puede dejar un directorio `.preparing-*` que no bloquea el reintento. Si queda un árbol parcial con marca y nombre de versión, el siguiente intento lo aparta en un subdirectorio con prefijo `.retained-` dentro de `releases`. No se purga de forma automática. Revisa el espacio libre y las referencias de recuperación antes de limpiar versiones.
 

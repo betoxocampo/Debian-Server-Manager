@@ -4,9 +4,9 @@ Consulta la salud de tu servidor Debian, revisa incidencias y administra servici
 
 [English](docs/en/README.md) · [Instalación y operación](docs/OPERATIONS.md) · [Guía MCP](docs/TOOLS.md) · [Catálogo generado](docs/MCP.md) · [JSON](docs/MCP.json) · [Permisos](docs/OPERATIONS.md#permisos-y-acceso-remoto) · [Migración](docs/MIGRATION.md)
 
-**[Versión 0.12.5](https://github.com/betoxocampo/Debian-Server-Manager/releases/tag/v0.12.5) · Debian 13 amd64 · Python 3.13 · [MIT](LICENSE)**
+**Versión 0.13.0 · Debian 13 amd64 · Python 3.13 · [MIT](LICENSE)**
 
-Para instalar esta versión usa la etiqueta `v0.12.5`. Si ya tienes DSM, consulta [cómo elegir el canal de actualización](docs/OPERATIONS.md#distribución-y-actualización). La publicación más reciente incluye el paquete de 0.12.5 y archivos de compatibilidad identificados como 0.12.2 para el canal clásico con firma OpenPGP.
+La integración de [Codex en Debian](docs/CODEX.md) se distribuye en el canal de GitHub. Para una instalación nueva, parte de la etiqueta publicada `v0.12.5` y actualiza con `sudo dsm update --github`. Si ya tienes DSM, consulta [cómo elegir el canal de actualización](docs/OPERATIONS.md#distribución-y-actualización). La publicación más reciente incluye el paquete de 0.12.5 y archivos de compatibilidad identificados como 0.12.2 para el canal clásico con firma OpenPGP.
 
 ## Cómo funciona
 
@@ -39,6 +39,7 @@ cd debian-server-manager
 sudo apt install python3.13-venv ca-certificates curl sqv util-linux
 sudo ./install.sh --dry-run
 sudo ./install.sh
+# Configura el repositorio según la guía de operaciones antes de actualizar.
 sudo dsm doctor
 sudo dsm status
 ```
@@ -57,6 +58,7 @@ Se ensayó la actualización de 0.12.4 a 0.12.5 y su reversión en un entorno ai
 | Realiza un respaldo del mundo | `minecraft_admin_critical` con confirmación. Puede parar Paper temporalmente. |
 | Comprueba si No-IP está funcionando | `noip_status`, con comprobación DNS si hay nombres configurados |
 | Revisa el estado de Tailscale | `tailscale_status` |
+| Encuentra un chat por título | `codex_chat_list(search=…)` devuelve el proyecto de origen. `codex_chat_read` recupera la conversación sin reanudarla. |
 | Pídele a Codex que revise este proyecto | `codex_task_start` con el proyecto y confirmación. Empieza en lectura. |
 | Comprueba si hay actualizaciones de Debian | `debian_updates` consulta APT. Para el propio DSM usa `sudo dsm update --check` en consola. |
 

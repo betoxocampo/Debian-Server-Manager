@@ -1,5 +1,5 @@
 {
-  "repository_version": "0.12.5",
+  "repository_version": "0.13.0",
   "service_scopes": {
     "codex": "admin:codex",
     "debian": "admin:debian",
@@ -201,9 +201,7 @@
       "confirmation_id": false,
       "console_approval": [],
       "destructive_hint": false,
-      "example": {
-        "project": "<sintético>"
-      },
+      "example": {},
       "inferred_mode": "lectura",
       "name": "codex_chat_list",
       "oauth_scopes": [
@@ -228,8 +226,8 @@
         },
         {
           "name": "project",
-          "required": true,
-          "type": "string"
+          "required": false,
+          "type": "string | null"
         },
         {
           "name": "search",
@@ -275,6 +273,113 @@
           "type": "string | null"
         },
         {
+          "name": "order",
+          "required": false,
+          "type": "string"
+        },
+        {
+          "name": "project",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "turn_id",
+          "required": false,
+          "type": "string | null"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Lee los mensajes del usuario y las respuestas de Codex desde lo más reciente.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": true,
+      "console_approval": [],
+      "destructive_hint": true,
+      "example": {
+        "chat_id": "<sintético>",
+        "project": "<sintético>",
+        "title": "<sintético>"
+      },
+      "inferred_mode": "administrativa crítica",
+      "name": "codex_chat_rename",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "chat_id",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "confirmation_id",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "project",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Cambia el título de un hilo inactivo tras confirmación expresa del propietario en otro turno.",
+      "read_only_hint": false,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "chat_id": "<sintético>",
+        "project": "<sintético>"
+      },
+      "inferred_mode": "lectura",
+      "name": "codex_chat_turns",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "archived",
+          "required": false,
+          "type": "boolean"
+        },
+        {
+          "name": "chat_id",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "cursor",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "order",
+          "required": false,
+          "type": "string"
+        },
+        {
           "name": "project",
           "required": true,
           "type": "string"
@@ -283,7 +388,37 @@
       "profiles": [
         "admin"
       ],
-      "purpose": "Lee los mensajes del usuario y las respuestas de Codex desde lo más reciente.",
+      "purpose": "Consulta estados, tiempos e identificadores de turnos sin reanudar el chat.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "codex_models",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Lista modelos visibles, esfuerzos, valores predeterminados y excepciones de autorización.",
       "read_only_hint": true,
       "runtime_conditions": []
     },
@@ -331,6 +466,60 @@
         "admin"
       ],
       "purpose": "Lista proyectos visibles y sus estados Git, commits y número de cambios pendientes.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "codex_quota",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Consulta ventanas de cuota, reinicios y uso agregado de la cuenta activa sin consumir créditos.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {},
+      "inferred_mode": "lectura",
+      "name": "codex_sessions",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "project",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "search",
+          "required": false,
+          "type": "string | null"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Consulta chats cargados, actividad y esperas visibles en el daemon de Debian.",
       "read_only_hint": true,
       "runtime_conditions": []
     },
@@ -483,6 +672,11 @@
       ],
       "parameters": [
         {
+          "name": "cursor",
+          "required": false,
+          "type": "string | null"
+        },
+        {
           "name": "limit",
           "required": false,
           "type": "integer"
@@ -494,6 +688,11 @@
         },
         {
           "name": "search",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "state",
           "required": false,
           "type": "string | null"
         }
@@ -566,6 +765,21 @@
           "name": "prompt",
           "required": true,
           "type": "string"
+        },
+        {
+          "name": "through_turn",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "title",
+          "required": false,
+          "type": "string | null"
+        },
+        {
+          "name": "worktree_id",
+          "required": false,
+          "type": "string | null"
         }
       ],
       "profiles": [
@@ -601,6 +815,43 @@
         "admin"
       ],
       "purpose": "Consulta progreso, modelo, uso, duración y respuesta final. No repitas trabajos inciertos.",
+      "read_only_hint": true,
+      "runtime_conditions": []
+    },
+    {
+      "confirmation_id": false,
+      "console_approval": [],
+      "destructive_hint": false,
+      "example": {
+        "project": "<sintético>"
+      },
+      "inferred_mode": "lectura",
+      "name": "codex_worktrees",
+      "oauth_scopes": [
+        "read:server",
+        "admin:codex"
+      ],
+      "parameters": [
+        {
+          "name": "limit",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "offset",
+          "required": false,
+          "type": "integer"
+        },
+        {
+          "name": "project",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "profiles": [
+        "admin"
+      ],
+      "purpose": "Enumera worktrees de Codex verificados y sus identificadores para codex_task_start.",
       "read_only_hint": true,
       "runtime_conditions": []
     },

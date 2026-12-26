@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.13.0
+
+- Búsqueda entre proyectos autorizados por título, coincidencia por palabras y verificación de los directorios y enlaces de worktrees. Consulta de turnos, sesiones cargadas, modelos y cuota.
+- Renombrado con confirmación, selección de worktree, títulos al crear encargos y ramas delimitadas por turno. Continuaciones ligadas al directorio y a la cuenta. Recuperación de inicios sin acuse de recibo por identificador del mensaje.
+- Paginación de encargos y cursores vinculados a consultas. La telemetría de proyectos descarta rutas externas y evita filtros Git. Se exige identidad verificable para consultar el historial y los encargos.
+- Consulta [operación, pruebas y límites de Codex](CODEX.md). No cambia la configuración de servicios, el esquema local ni los permisos del host.
+
 ## 0.12.5
 
 - Si la temperatura SMART es inferior al mínimo del ciclo de encendido, DSM consulta el atributo ATA 194 identificado en grados Celsius. Si falta una lectura utilizable, devuelve `null`. Las alertas de lectura y reasignación siguen visibles.
