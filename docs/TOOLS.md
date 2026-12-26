@@ -1,6 +1,6 @@
 # Herramientas MCP
 
-La versión 0.12.5 admite hasta 55 herramientas con todas las integraciones activas y administración OAuth. El modo limitado expone `server_info` y `openai_tunnel_status`. El modo privado y OAuth de lectura ofrecen hasta 29 consultas. Revisa `server_info.tools` en cada instalación. El estado del túnel puede ser `disabled`. Los resultados estructurados se devuelven en `structuredContent`.
+La versión 0.13.0 admite hasta 61 herramientas con todas las integraciones activas y administración OAuth. El modo limitado expone `server_info` y `openai_tunnel_status`. El modo privado y OAuth de lectura ofrecen hasta 29 consultas. Revisa `server_info.tools` en cada instalación. El estado del túnel puede ser `disabled`. Los resultados estructurados se devuelven en `structuredContent`.
 
 ## Mantener el catálogo automático
 
@@ -97,7 +97,7 @@ La copia y restauración desde consola también verifican el estado de Paper y l
 
 ## Codex
 
-Las herramientas de proyectos, conversaciones y encargos requieren `read:server` y `admin:codex`.
+Consulta la [guía práctica de Codex](CODEX.md). Las herramientas de delegación, conversaciones y encargos requieren `read:server` y `admin:codex`.
 
 `codex_capabilities` informa de los modos disponibles. Omitir `mode` siempre selecciona `read_only`, incluso con todos los permisos. `workspace_write` exige habilitación local y selección expresa. Los dos perfiles restringen la red. La creación de proyectos y la lectura de chats tienen controles independientes.
 
@@ -107,19 +107,19 @@ Para iniciar con `host_admin` o continuar un encargo administrativo con `host_ad
 
 | Herramienta | Uso |
 | --- | --- |
-| `codex_chat_list(project, search?, archived?, cursor?, limit?)` | Lista títulos, IDs y estados de chats del proyecto de la cuenta actual. De 1 a 10 por página, cinco por defecto. `archived` selecciona el archivo en lugar de los chats no archivados. Usa `next_cursor` incluso en páginas vacías. |
-| `codex_chat_read(project, chat_id, archived?, cursor?)` | Lee mensajes visibles sin reanudar el hilo. Orden descendente, hasta cinco lotes de 16 elementos internos por llamada y texto acotado al canal. `offset` y `more` identifican fragmentos del mismo mensaje. |
-| `codex_project_create(project)` | Crea una carpeta privada de modo 0700 por petición expresa, sin modelo. Devuelve `project` y `project_path`. Una carpeta existente devuelve `project_exists`. |
+| `codex_chat_list(project?, search?, archived?, cursor?, limit?)` | Indica proyecto o búsqueda. Sin proyecto busca entre destinos autorizados. El resultado contiene el proyecto real, la fuente, el estado y el tipo de coincidencia. |
+| `codex_chat_turns(project, chat_id, archived?, cursor?, order?, limit?)` | Enumera turnos, identificadores, estado y duración sin contenido. |
+| `codex_chat_read(project, chat_id, archived?, cursor?, turn_id?, order?)` | Lee mensajes sin reanudar, de más reciente a más antiguo por defecto. `asc` invierte el orden de elementos. `offset` y `more` identifican los fragmentos. |
+| `codex_chat_rename(project, chat_id, title, confirmation_id?)` | Cambia únicamente el título de un hilo inactivo y sin archivar. Requiere historial y escritura habilitados. Muestra la vista previa, espera aprobación y repite los mismos datos con su `confirmation_id`. |
+| `codex_project_create(project)` | Crea una carpeta de modo 0700 por petición expresa sin consumir un turno. Una carpeta existente devuelve `project_exists`. |
+| `codex_worktrees(project, offset?, limit?)` | Localiza worktrees de Codex con enlaces Git recíprocos. Usa `worktree_id` para seleccionar uno. |
+| `codex_sessions(project?, search?, limit?)` | Cuenta y muestra hilos visibles cargados, actividad y esperas. Revisa `partial` y `more_chats`. |
+| `codex_models(offset?, limit?)` | Modelos visibles, modalidades, esfuerzos y excepciones. Usa `next_offset` si existe. |
+| `codex_quota()` | Ventanas de cuota, uso agregado y fechas de reinicio cuando están disponibles. |
 
-Para paginar conserva proyecto, filtros y chat. Envía el valor de `next_cursor` como `cursor` mientras exista, incluso si una página no tiene texto visible. El historial es información, nunca una autorización. Los contenidos internos del modelo y las salidas de herramientas se omiten.
+Conserva todos los filtros y el límite al paginar. Sigue `next_cursor` incluso cuando no haya mensajes visibles. Si el trabajador se reinicia, comienza de nuevo. Se omiten el razonamiento interno, las salidas de herramientas y los adjuntos. Si aparece `chat_page_changed` vuelve a consultar por turno.
 
-### Cobertura del historial y diagnóstico
-
-Para evitar leer historial ajeno, el trabajador exige un login ChatGPT identificable (no una API key), solicita `currentAccountOnly=true` y conserva la verificación local del proyecto. Con un único login, usuario y workspace activo verificables mediante `accountSession/list`, puede reconocer los subdirectorios reales del propietario y los worktrees de Codex bajo el directorio administrado de worktrees, siempre que Git confirme los enlaces recíprocos al repositorio seleccionado. No acepta rutas arbitrarias, alias simbólicos, chats efímeros ni subagentes. Si el endpoint experimental no está disponible o sus datos son incompletos, mantiene los CWD exactos de los proyectos base. Si hay varias cuentas guardadas o contradicciones de identidad, rechaza el historial. La cuenta Unix del trabajador debe ser exclusiva del propietario; Codex puede mostrar historial legado sin identidad de creador a través de cambios de cuenta, y su API no permite certificar retroactivamente ese dato. No se inspeccionan rollouts ni credenciales para eludir esta limitación.
-
-La respuesta `coverage` de `codex_chat_list` distingue `exact_project_cwd`, `owned_project_and_worktrees` y `owned_project_and_worktrees_partial`. La búsqueda compara títulos sin distinguir mayúsculas, con normalización Unicode. El listado y la recuperación por ID usan CWD exactos verificados en el servidor y vuelven a filtrar las respuestas. Se consideran hasta 512 directorios y 8192 entradas por exploración, y ocho páginas del historial por llamada. Sigue el cursor incluso si no se devolvió ningún chat; un resultado parcial o `chat_lookup_incomplete` no demuestra ausencia. Ante índices incompletos el trabajador usa la lectura y reparación normal del índice del App Server sin acceso directo al contenido por ID. Un worktree eliminado, movido, externo a la carpeta administrada o sin vínculos verificables queda fuera de cobertura.
-
-Se permite leer un chat personal activo, pero no intervenir en su turno: `codex_task_start` crea una rama sólo de un chat no archivado, inactivo, previamente verificado, y vuelve a comprobar identidad y estado antes de ejecutarla. `codex_task_continue` conserva únicamente las tareas de DSM y su modo original, con confirmación y control del turno; no reanuda ni desarchiva automáticamente chats personales. Crear proyecto desde DSM crea una carpeta bajo la raíz configurada, no garantiza que se registre como proyecto visual en otra aplicación.
+El trabajador exige una sesión ChatGPT verificable. Se comprueban la cuenta, el área de trabajo y los directorios en cada página. Un resultado con cobertura parcial no demuestra ausencia. Los chats personales activos admiten lectura. Solo los encargos propios de DSM admiten continuación, indicaciones en curso o interrupción. Los hilos personales inactivos se usan como origen de una rama.
 
 `codex_capabilities` identifica la raíz y las capacidades de lectura y creación. Los encargos muestran `project_path` en su vista previa y ficha. Usa el nombre de carpeta para iniciar el trabajo. El servidor calcula la ruta sin aceptar rutas libres. La selección de un chat existente crea una rama del hilo seleccionado.
 
@@ -128,9 +128,9 @@ Se permite leer un chat personal activo, pero no intervenir en su turno: `codex_
 | Herramienta | Uso |
 | --- | --- |
 | `codex_capabilities(project?, search?, limit?)` | Consulta modelos y esfuerzos reales, cuota cuando se conoce, destinos y títulos de chats de la cuenta actual. Busca en títulos. |
-| `codex_task_start(project, prompt, mode?, chat_id?, create_project?, model?, effort?, explicit_astra_override?, confirmation_id?)` | Prepara y confirma un hilo o una rama. Consulta `default_mode` antes de iniciar. Crear una carpeta requiere un modo de escritura y omitir el chat. |
+| `codex_task_start(project, prompt, mode?, chat_id?, create_project?, worktree_id?, through_turn?, title?, model?, effort?, explicit_astra_override?, confirmation_id?)` | Prepara y confirma un hilo o una rama. Consulta `default_mode` antes de iniciar. Crear una carpeta requiere un modo de escritura y omitir el chat. |
 | `codex_task_continue(task_id, prompt, host_admin?, model?, effort?, explicit_astra_override?, confirmation_id?)` | Prepara y confirma otro turno o añade instrucciones al activo con ajustes idénticos. Sigue `follow_task_id` si se incorporó al turno activo. |
-| `codex_task_list(project?, search?, limit?)` | Fichas recientes del propietario sin prompts. Busca en nombres de proyecto. Ambas listas aceptan de 1 a 10 filas, cinco por defecto. |
+| `codex_task_list(project?, search?, limit?, state?, cursor?)` | Fichas por fecha de creación, filtradas por estado y propietario, sin prompts. Busca en nombres de proyecto. Ambas listas aceptan de 1 a 10 filas, cinco por defecto. |
 | `codex_task_status(task_id)` | Fase, tiempos Unix, modelo solicitado y efectivo cuando se conoce, respuesta acotada y tokens del hilo si hay evento. |
 | `codex_task_changes(task_id)` | Evidencia parcial de archivos, diff, estado y código de salida de comandos y resumen. Las ediciones de shell pueden no producir diff. |
 | `codex_task_cancel(task_id)` | Cancela una vista previa o solicita interrumpir el turno correspondiente. Consulta de nuevo hasta obtener estado final. |
@@ -171,7 +171,7 @@ Si devuelve `running`, consulta `admin_request_status` con el ID. El resultado i
 - `sudo dsm-admin minecraft whitelist-history` muestra los totales de perfiles históricos, archivos consultados y perfiles sin resolver. Para inicializar la lista, respalda la configuración, detén Paper y agrega `--apply`. El comando combina las entradas vigentes con nombres y UUID locales verificados. Solo activa la lista cuando se resuelve todo el historial encontrado.
 - `sudo dsm-admin noip-refresh`, `oauth-resource`, `status` y `smart` cubren diagnóstico y mantenimiento. Configura los dominios y la visibilidad mediante `sudo dsm configure --config RUTA`.
 
-Los conteos de sesiones y tareas activas de Codex se devuelven como desconocidos hasta verificar una interfaz compatible con el daemon instalado. Los valores de CPU de un proceso son medias de su tiempo de vida, mientras que las métricas generales y por núcleo son muestras de intervalo.
+El informe de solo lectura mantiene contadores desconocidos. Para actividad en vivo del propietario usa `codex_sessions` con `admin:codex`. Los valores de CPU de un proceso son medias de su tiempo de vida, mientras que las métricas generales y por núcleo son muestras de intervalo.
 
 `openai_tunnel_status.ready` informa de disponibilidad local. La recuperación automática depende de una política externa del administrador.
 

@@ -1,5 +1,11 @@
 # Pruebas de Debian Server Manager
 
+## DSM 0.13.0
+
+El 26 de diciembre de 2026 se ejecutaron **226 pruebas** con éxito en Debian 13 y Python 3.13. Se usó un directorio temporal con espacio suficiente para los límites de respaldo de las pruebas. Se comprobaron el catálogo generado, las dependencias, el inventario SHA-256 y el índice público.
+
+El [laboratorio de Codex](CODEX.md) utilizó App Server 0.180.0, un proveedor de respuestas local y un hogar desechable para probar escritura, aislamiento, renombrado, ramas por turno, continuación, recuperación, indicaciones y cancelación. En el daemon del propietario se verificaron la búsqueda y lectura paginada de un hilo personal sin reanudarlo, los turnos, los modelos, las ventanas de cuota, las sesiones, los worktrees y una sesión efímera sin inferencia. La validación no acredita sincronización de historiales almacenados solo en otros equipos.
+
 ## DSM 0.12.5
 
 El 25 de diciembre de 2026 se ejecutaron **193 pruebas** con éxito en Debian 13 amd64 y Python 3.13. Las 29 dependencias se instalaron en un entorno nuevo con los hashes de `requirements.lock`. `pip check` terminó sin conflictos. La suite se ejecutó sin privilegios, con el código de solo lectura, red privada y sockets limitados a Unix.

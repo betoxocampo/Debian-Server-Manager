@@ -60,7 +60,7 @@ class CatalogTests(unittest.TestCase):
 
     def test_confirmation_id_sources(self):
         markdown = docs.markdown(self.data)
-        codex = {"codex_task_start", "codex_task_continue"}
+        codex = {"codex_task_start", "codex_task_continue", "codex_chat_rename"}
         planned = {name for name, t in self.entries.items() if t["confirmation_id"]}
         self.assertTrue(codex <= planned)
         self.assertIn("no reutilices el ID del trabajo anterior", markdown)

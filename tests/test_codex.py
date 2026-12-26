@@ -32,7 +32,19 @@ class Fake:
         self.turn = "t1"
         self.updated = 10
         self.account_binding = "fixture-account"
+        self.account_changed = False
         self.chat_scope = "owned_project_and_worktrees"
+
+    async def bind_account(self, expected=None):
+        if expected and expected != self.account_binding:
+            raise Refused("chat_account_changed")
+        return self.account_binding
+
+    async def same_chat_account(self, identity):
+        await self.bind_account(identity)
+
+    async def fork_point(self, thread_id, requested):
+        return requested or "t1"
 
     async def models(self):
         return MODELS
@@ -225,7 +237,7 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
         ])
         with patch.object(self.fake, "chat_page", c.chat_page, create=True):
             result = await self.call("chat_list", dict(project="demo", limit=1, search="MEJORA"))
-        self.assertEqual(result["next_cursor"], "third")
+        self.assertTrue(result["next_cursor"].endswith(".third"))
         self.assertEqual(result["chats"][0]["state"], "active")
         self.assertEqual(result["chats"][0]["project"], "demo")
         for call in c.rpc.await_args_list:
@@ -347,12 +359,9 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any(call.args == ("thread/list",) for call in c.rpc.await_args_list))
         c.rpc = AsyncMock(side_effect=[account, Refused("codex_rpc_accountSession_list_failed"),
             {"data":[self.row()]}, account, Refused("codex_rpc_accountSession_list_failed")])
-        rows, _ = await c.chat_page(["demo"], 1)
-        self.assertEqual(rows[0]["chat_id"], CHAT)
-        self.assertEqual(c.chat_scope, "exact_project_cwd")
-        call = c.rpc.await_args_list[2]
-        self.assertEqual(call.kwargs["cwd"], [str(self.root / "demo")])
-        self.assertTrue(call.kwargs["currentAccountOnly"])
+        with self.assertRaisesRegex(Refused, "accountSession_list_failed"):
+            await c.chat_page(["demo"], 1)
+        self.assertEqual(c.rpc.await_count, 2)
 
     async def test_account_switch_between_preview_and_confirmation(self):
         args = dict(START, chat_id=OTHER)
@@ -576,3 +585,236 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await tools.forward(OWNER, 1, "list", {}))["status"], "delegation_disabled")
         with self.assertRaises(ValueError):
             tools.encode({"text": "a"*16384})
+
+    async def test_title_search_returns_actual_project_not_an_alias(self):
+        (self.root / "documentation").mkdir()
+        row = self.row(cwd=self.root / "documentation", name="Mejora integral del fork Demo")
+        c = self.chat_client()
+        c.rpc = AsyncMock(return_value={"data": [row]})
+        with patch.object(self.fake, "chat_page", c.chat_page, create=True):
+            args = {"search": "Mejora integral del fork de Demo"}
+            exact = await self.call("chat_list", dict(args, project="demo"))
+            self.assertEqual(exact["chats"], [])
+            self.assertEqual(exact["hint"], "search_without_project")
+            global_result = await self.call("chat_list", args)
+            self.assertEqual(global_result["chats"][0]["match"], "words")
+            self.assertEqual(global_result["chats"][0]["project"], "documentation")
+            self.assertTrue(c.rpc.await_args.kwargs["currentAccountOnly"])
+            self.assertEqual(len(c.rpc.await_args.kwargs["cwd"]), 2)
+        with self.assertRaises(ValueError):
+            tools.validated("chat_list", {})
+        self.assertIsNone(client.title_match("Mejora integral", "integral mejora"))
+
+    async def test_cursor_is_bound_to_filters_account_action_and_owner(self):
+        with patch.object(self.fake, "chat_page", AsyncMock(return_value=([], "opaque")), create=True):
+            args = {"project": "demo", "limit": 1}
+            page = await self.call("chat_list", args)
+            args["cursor"] = page["next_cursor"]
+            await self.call("chat_list", args)
+            self.assertEqual(self.fake.chat_page.await_args.kwargs["cursor"], "opaque")
+            for change in ({"search": "Demo"}, {"archived": True}, {"cursor": "other"}, {"limit": 2}):
+                with self.assertRaisesRegex(Refused, "invalid_cursor"):
+                    await self.call("chat_list", dict(args, **change))
+            with self.assertRaisesRegex(Refused, "invalid_cursor"):
+                await self.call("chat_list", args, "b"*64)
+            self.fake.account_binding = "second"
+            with self.assertRaisesRegex(Refused, "invalid_cursor"):
+                await self.call("chat_list", args)
+
+    async def test_live_sessions_intersect_project_and_loaded_ids(self):
+        c = self.chat_client()
+        c.rpc = AsyncMock(side_effect=[{"data": [CHAT]}, {"data": [
+            self.row(status={"type": "active", "activeFlags": ["waitingOnUserInput", "secret"]}),
+            self.row(OTHER), self.row(cwd=self.root / "elsewhere")]}])
+        page = await c.sessions(["demo"], 5, None, False)
+        self.assertEqual((page["loaded_sessions"], page["active_sessions"]), (1, 1))
+        self.assertEqual(page["chats"][0]["waiting"], ["waitingOnUserInput"])
+        self.assertEqual(c.rpc.await_args.kwargs["includedThreadIds"], [CHAT])
+        self.assertTrue(c.rpc.await_args.kwargs["currentAccountOnly"])
+
+    async def test_turn_paging_omits_content_and_assistant_metadata(self):
+        c = self.chat_client()
+        c.rpc = AsyncMock(side_effect=[{"data": [self.row()]}, {"data": [
+            {"id": "turn_1", "status": "completed", "items": ["hidden"], "metadata": "hidden",
+             "startedAt": 10, "durationMs": 90}], "nextCursor": "next"}])
+        page = await c.turns("demo", CHAT, order="asc")
+        self.assertNotIn("hidden", str(page))
+        self.assertEqual(page["turns"][0]["turn_id"], "turn_1")
+        self.assertEqual(c.rpc.await_args.kwargs["itemsView"], "notLoaded")
+        self.assertEqual(c.rpc.await_args.kwargs["sortDirection"], "asc")
+
+    async def test_item_history_selects_turn_and_rejects_mismatch(self):
+        c = self.chat_client()
+        c.chat_page = AsyncMock(return_value=([{"chat_id": CHAT}], None))
+        c.rpc = AsyncMock(return_value={"data": [dict(turnId="other", item={"type": "agentMessage", "text": "x"})]})
+        with self.assertRaisesRegex(Refused, "chat_turn_mismatch"):
+            await c.history("demo", CHAT, turn_id="one")
+        self.assertTrue(c.rpc.await_args.kwargs["deferImages"])
+        self.assertTrue(c.rpc.await_args.kwargs["deferOutput"]["commandExecution"])
+
+    async def test_legacy_history_reads_one_turn_without_resuming(self):
+        c = self.chat_client()
+        c.rpc = AsyncMock(side_effect=[{"data": [self.row(historyMode="legacy")]}, {"data": [
+            {"id": "legacy", "items": [{"type": "reasoning", "text": "hidden"},
+                                       {"type": "agentMessage", "text": "visible"}]}]}])
+        page = await c.history("demo", CHAT, order="asc")
+        self.assertEqual(page["order"], "oldest_first")
+        self.assertEqual(page["messages"][0]["text"], "visible")
+        self.assertNotIn("hidden", str(page))
+        self.assertEqual(c.rpc.await_args.args[0], "thread/turns/list")
+        self.assertEqual(c.rpc.await_args.kwargs["limit"], 1)
+
+    async def test_history_detects_shift_during_fragment(self):
+        c = self.chat_client()
+        c.chat_page = AsyncMock(return_value=([{"chat_id": CHAT}], None))
+        row = {"type": "agentMessage", "text": "x" * 7000, "id": "one"}
+        c.rpc = AsyncMock(side_effect=[{"data": [row]}, {"data": [dict(row, id="two"), row]}])
+        page = await c.history("demo", CHAT)
+        with self.assertRaisesRegex(Refused, "chat_page_changed"):
+            await c.history("demo", CHAT, cursor=page["next_cursor"])
+
+    async def test_nonscoped_sources_and_nested_repositories_excluded(self):
+        nested = self.root / "demo" / "other"
+        (nested / ".git").mkdir(parents=True)
+        c = self.chat_client()
+        c.rpc = AsyncMock(return_value={"data": [
+            self.row(cwd=nested), self.row(attachedToThreadId=OTHER), self.row(parentThreadId=OTHER),
+            self.row(source={"subagent": "other"}), self.row(source="unknown")]})
+        self.assertEqual(await c.chats(["demo"], 10), [])
+        self.assertNotIn(str(nested), c.rpc.await_args.kwargs["cwd"])
+
+    async def test_new_job_status_and_confirmations_do_not_cross_accounts(self):
+        args = dict(START, title="Demo")
+        plan = await self.call("start", args)
+        self.fake.account_binding = "second"
+        with self.assertRaisesRegex(Refused, "target_changed"):
+            await self.call("start", dict(args, confirmation_id=plan["task_id"]))
+        for action in ("status", "changes", "cancel"):
+            with self.assertRaisesRegex(Refused, "chat_account_changed"):
+                await self.call(action, dict(task_id=plan["task_id"]))
+        self.assertEqual((await self.call("list", {}))["tasks"], [])
+        self.assertFalse(self.fake.calls)
+
+    async def test_stable_task_paging_and_filter(self):
+        ids = {(await self.call("start", START))["task_id"] for _ in range(7)}
+        await self.call("cancel", dict(task_id=ids.pop()))
+        args = dict(state="awaiting_confirmation", project="demo", limit=2)
+        seen = []
+        while True:
+            page = await self.call("list", args)
+            seen.extend(row["task_id"] for row in page["tasks"])
+            if not page["next_cursor"]:
+                break
+            args.update(cursor=page["next_cursor"])
+        self.assertEqual(len(seen), len(ids))
+        self.assertEqual(set(seen), ids)
+
+    async def test_account_switch_after_completed_request_cannot_read_replay(self):
+        key = await self.start()
+        await self.finish()
+        self.fake.account_binding = "second"
+        with self.assertRaisesRegex(Refused, "chat_account_changed"):
+            await self.call("start", dict(START, confirmation_id=key))
+
+    async def test_rename_confirmation_bound_to_title_and_current_chat(self):
+        args = dict(project="demo", chat_id=CHAT, title="New title")
+        plan = await self.call("chat_rename", args)
+        self.assertEqual(plan["status"], "awaiting_confirmation")
+        self.assertFalse(self.fake.calls)
+        confirmed = dict(args, confirmation_id=plan["confirmation_id"])
+        with self.assertRaisesRegex(Refused, "invalid_confirmation"):
+            await self.call("chat_rename", dict(confirmed, title="Other"))
+        self.fake.updated += 1
+        with self.assertRaisesRegex(Refused, "target_changed"):
+            await self.call("chat_rename", confirmed)
+        self.fake.updated -= 1
+        for _ in range(2):
+            result = await self.call("chat_rename", confirmed)
+            self.assertEqual(result["status"], "completed")
+        self.assertEqual(self.fake.calls, [("thread/name/set", {"threadId": CHAT, "name": "New title"})])
+
+    async def test_rename_policy_and_active_thread(self):
+        args = dict(project="demo", chat_id=CHAT, title="Demo")
+        for flag in ("allow_chat_history", "allow_workspace_write"):
+            cfg = replace(jobs.SETTINGS.codex, **{flag: False})
+            with patch.object(jobs, "SETTINGS", replace(jobs.SETTINGS, codex=cfg)), self.assertRaises(Refused):
+                await self.call("chat_rename", args)
+        with patch.object(self.fake, "chats", AsyncMock(return_value=[dict(state="active")])):
+            with self.assertRaisesRegex(Refused, "chat_busy"):
+                await self.call("chat_rename", args)
+        with self.assertRaisesRegex(Refused, "sensitive_title"):
+            await self.call("chat_rename", dict(args, title="password=private"))
+        self.assertFalse(self.fake.calls)
+
+    async def test_detailed_quota_and_models_do_not_export_account_data(self):
+        c = self.chat_client()
+        c.rpc = AsyncMock(side_effect=[
+            dict(ordinaryUsageAllowed=False, accountId="hidden", rateLimits={"credits": "hidden"},
+                 rateLimitsByLimitId={"codex": {"primary": {"usedPercent": 82, "extra": "hidden"}}}),
+            dict(summary={"lifetimeTokens": 17}, dailyUsageBuckets=["hidden"]),
+            dict(data=[dict(model="hidden", hidden=True), dict(model=ASTRA, defaultReasoningEffort="high",
+                      supportedReasoningEfforts=[dict(reasoningEffort="high"), dict(reasoningEffort="max")])])])
+        result = await c.quota(detailed=True)
+        self.assertIs(result["usage_allowed"], False)
+        self.assertEqual(result["limits"]["codex"]["primary"]["usedPercent"], 82)
+        self.assertNotIn("hidden", str(result))
+        self.assertEqual(await c.models(), {ASTRA: ["high", "max"]})
+        self.assertEqual(c.model_details[ASTRA]["explicit_override"], ["max"])
+
+    async def test_model_cursor_loop_is_rejected(self):
+        c = self.chat_client()
+        c.rpc = AsyncMock(return_value={"data": [], "nextCursor": "again"})
+        with self.assertRaisesRegex(Refused, "model_cursor_invalid"):
+            await c.models()
+
+    async def test_worktree_selection_bound_before_confirmation(self):
+        home = self.root.parent
+        record = self.root / "demo/.git/worktrees/one"
+        record.mkdir(parents=True)
+        linked = home / ".codex/worktrees/abc/demo"
+        linked.mkdir(parents=True)
+        (record / "commondir").write_text("../..")
+        (record / "gitdir").write_text(str(linked / ".git"))
+        (linked / ".git").write_text(f"gitdir: {record}")
+        with patch.object(client, "HOME", home):
+            page = await self.call("worktrees", {"project": "demo"})
+            args = dict(START, worktree_id=page["worktrees"][0]["worktree_id"])
+            plan = await self.call("start", args)
+            self.assertEqual(plan["project_path"], str(linked))
+            (linked / ".git").unlink()
+            with self.assertRaisesRegex(Refused, "worktree_unavailable"):
+                await self.call("start", dict(args, confirmation_id=plan["task_id"]))
+        self.assertFalse(self.fake.calls)
+
+    async def test_recovery_identifies_message_never_guesses_latest_turn(self):
+        c = self.chat_client()
+        identity = await c.bind_account()
+        c.chats = AsyncMock(return_value=[dict(chat_id=CHAT)])
+        job = dict(account=client.account_key(identity), task_id="exact", project="demo", chat_id=CHAT)
+        c.rpc = AsyncMock(return_value={"data": [
+            dict(turnId="wrong", item={"type": "userMessage", "clientId": "other"}),
+            dict(turnId="correct", item={"type": "userMessage", "clientId": "exact"})]})
+        self.assertEqual(await c.dispatched_turn(job), "correct")
+        self.assertIsNone(await c.dispatched_turn(dict(job, task_id="missing")))
+
+    async def test_fork_point_stays_on_selected_completed_turn(self):
+        c = self.chat_client()
+        c.rpc = AsyncMock(return_value={"data": [dict(id="one", status="completed"),
+                                                 dict(id="two", status="inProgress")]})
+        self.assertEqual(await c.fork_point(CHAT, "one"), "one")
+        with self.assertRaisesRegex(Refused, "chat_busy"):
+            await c.fork_point(CHAT, "two")
+        with self.assertRaisesRegex(Refused, "fork_point_unavailable"):
+            await c.fork_point(CHAT, "three")
+
+    async def test_telemetry_rejects_unverified_links_and_filters(self):
+        from debian_manager.integrations.codex import projects
+        project = self.root / "demo"
+        (project / ".git").write_text("gitdir: /not-authorized")
+        self.assertEqual(projects.collect_projects()["projects"], [])
+        (project / ".git").unlink()
+        (project / ".git").mkdir()
+        with patch.object(projects, "command", return_value=(0, "filter.demo.clean")) as run:
+            entry = projects.collect_projects()["projects"][0]
+        self.assertEqual(entry["status"], "configuration_requires_review")
+        self.assertEqual(run.call_count, 1)

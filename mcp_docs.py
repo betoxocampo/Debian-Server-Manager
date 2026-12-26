@@ -20,6 +20,7 @@ DYNAMIC = {
     "admin_request_status": "solicitud",
 }
 HOST = {"codex_task_start", "codex_task_continue"}
+CODEX_PLANS = HOST | {"codex_chat_rename"}
 PRIVATE = re.compile(
     r"@|://|(?:^|\s)/|\\|\b(?:\d{1,3}\.){3}\d{1,3}\b|\b[\w-]+\.(?:local|internal|ts\.net)\b"
     r"|onedrive|bearer|token|password|secret|[a-z0-9_-]{35,}", re.I
@@ -93,7 +94,7 @@ def describe(tool, profiles):
     if name in HOST:
         extra.append("host_admin exige todos los scopes administrativos y habilitación local")
         console.append("host_admin")
-    elif plan:
+    elif plan and name not in CODEX_PLANS:
         service, = [key for key, scope in SCOPES.items() if scope in scopes]
         for action in sorted(properties["action"]["enum"]):
             operation = Operation(service, action, {})
@@ -139,7 +140,7 @@ def markdown(data):
               "Omite `confirmation_id` para solicitar el plan. Explica el impacto y espera aprobación "
               "explícita del propietario en otro turno. Repite los mismos argumentos con "
               "`confirmation_id` igual al `request_id` devuelto por los planes administrativos. "
-              "Para `codex_task_start` y `codex_task_continue`, usa el `confirmation_id` "
+              "Para `codex_chat_rename`, `codex_task_start` y `codex_task_continue`, usa el `confirmation_id` "
               "devuelto por la nueva vista previa (igual a su `task_id`); "
               "en una continuación no reutilices el ID del trabajo anterior. "
               "Si aparece `awaiting_console`, hace falta aprobación local. "
@@ -155,7 +156,7 @@ def markdown(data):
         lines.extend("- En ejecución · " + note for note in t["runtime_conditions"])
         if t["confirmation_id"]:
             source = ("el `confirmation_id` de la nueva vista previa (`task_id`)"
-                      if t["name"] in HOST else "el `request_id` del plan")
+                      if t["name"] in CODEX_PLANS else "el `request_id` del plan")
             lines.append("- Plan y confirmación: usa como `confirmation_id` " + source)
         if t["console_approval"]:
             lines.append("- Aprobación en consola · " + ", ".join(t["console_approval"]))
