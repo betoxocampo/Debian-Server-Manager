@@ -818,3 +818,50 @@ class CodexTests(unittest.IsolatedAsyncioTestCase):
             entry = projects.collect_projects()["projects"][0]
         self.assertEqual(entry["status"], "configuration_requires_review")
         self.assertEqual(run.call_count, 1)
+
+    async def test_event_overflow_during_start_keeps_guard_and_recovers_by_message(self):
+        socket = AsyncMock()
+        socket.recv.return_value = json.dumps({"method": "item/started", "params": {}})
+        buffered = client.Client(socket)
+        started = asyncio.Event()
+        resume = asyncio.Event()
+        original = self.fake.rpc
+
+        async def rpc(method, **args):
+            if method == "turn/start":
+                return await buffered.rpc(method, **args)
+            return await original(method, **args)
+
+        async def find_turn(job):
+            started.set()
+            await resume.wait()
+            self.assertEqual(job["task_id"], key)
+            return "t1"
+
+        with (patch.object(self.fake, "rpc", rpc),
+              patch.object(self.fake, "dispatched_turn", find_turn, create=True)):
+            key = (await self.call("start", START))["task_id"]
+            await self.call("start", dict(START, confirmation_id=key))
+            await asyncio.wait_for(started.wait(), 2)
+            self.assertEqual(self.store.active()[0]["status"], "outcome_unknown")
+            self.assertEqual(self.store.active()[0]["reason"], "codex_event_overflow")
+            other = await self.call("start", START)
+            with self.assertRaisesRegex(Refused, "codex_busy"):
+                await self.call("start", dict(START, confirmation_id=other["task_id"]))
+            resume.set()
+            await asyncio.wait_for(asyncio.gather(*self.store.work), 2)
+        self.assertEqual(self.store.get(OWNER, key)["status"], "completed")
+        self.assertEqual(socket.send.await_count, 1)
+
+    async def test_explicit_rpc_rejection_is_definitive(self):
+        socket = AsyncMock()
+        socket.recv.return_value = json.dumps({"id": 1, "error": {"code": -32602, "message": "private"}})
+        with patch.object(self.fake, "rpc", client.Client(socket).rpc):
+            key = (await self.call("start", START))["task_id"]
+            await self.call("start", dict(START, confirmation_id=key))
+            await asyncio.wait_for(asyncio.gather(*self.store.work), 2)
+        job = self.store.get(OWNER, key)
+        self.assertEqual(job["status"], "failed")
+        self.assertEqual(job["reason"], "codex_rpc_turn_start_failed")
+        self.assertNotIn("private", str(job))
+        self.assertFalse(self.store.active())

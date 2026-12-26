@@ -417,7 +417,7 @@ class Jobs:
                 try:
                     await client.rpc("turn/steer", threadId=parent["chat_id"], expectedTurnId=parent["turn"],
                                      input=[{"type": "text", "text": args["prompt"]}])
-                except Refused:
+                except codex.RpcRejected:
                     self.save(job, status="failed", phase="steer_rejected", finished=int(time.time()))
                     raise
                 except (Exception, asyncio.CancelledError):
@@ -537,8 +537,10 @@ class Jobs:
                 await self.watch(client, job)
         except Exception as exc:
             if job["status"] in ACTIVE:
-                state = "outcome_unknown" if dispatched and not (
-                    isinstance(exc, Refused) and not job.get("turn")) else "failed"
+                # A local receive error (including event overflow) is not a negative
+                # acknowledgement. Keep the single-writer guard until reconciliation.
+                rejected = isinstance(exc, codex.RpcRejected) and not job.get("turn")
+                state = "outcome_unknown" if dispatched and not rejected else "failed"
                 self.save(job, status=state, phase=state, reason=str(exc) if isinstance(exc, Refused) else "connection_lost",
                           **({"finished": int(time.time())} if state == "failed" else {}))
                 if state == "outcome_unknown" and job.get("chat_id"):

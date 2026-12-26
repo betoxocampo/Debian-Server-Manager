@@ -61,8 +61,8 @@ class Refused(Exception):
     """Only literal, public error codes may be raised here."""
 
 
-class Unsupported(Refused):
-    """The daemon explicitly reported JSON-RPC method not found."""
+class RpcRejected(Refused):
+    """The daemon explicitly returned an error for the matching request id."""
 
 
 def cursor_tag(scope, value):
@@ -513,8 +513,9 @@ class Client:
                 msg = await self.receive()
                 if msg.get("id") == self.seq:
                     if "error" in msg:
-                        error = Unsupported if msg["error"].get("code") == -32601 else Refused
-                        raise error("codex_rpc_" + method.replace("/", "_") + "_failed")
+                        if not isinstance(msg["error"], dict) or type(msg["error"].get("code")) is not int:
+                            raise Refused("codex_incompatible_response")
+                        raise RpcRejected("codex_rpc_" + method.replace("/", "_") + "_failed")
                     if not isinstance(msg.get("result"), dict):
                         raise Refused("codex_incompatible_response")
                     return msg["result"]
